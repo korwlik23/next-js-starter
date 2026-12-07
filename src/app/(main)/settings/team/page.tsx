@@ -1,107 +1,22 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { useLocale, useTranslations } from 'next-intl'
-import { Button, Badge, Modal, Input, Skeleton } from '@/components/ui'
-import { api } from '@/services/apiClient'
-import { toast } from 'react-hot-toast'
+import { Button, Badge, Skeleton } from '@/components/ui'
 import { formatDistanceToNow } from 'date-fns'
 import { enUS, th } from 'date-fns/locale'
-
-interface TeamMember {
-  id: string
-  name: string
-  email: string
-  avatar?: string
-  role: string
-  isActive: boolean
-  createdAt: string
-}
-
-interface Invitation {
-  id: string
-  email: string
-  roleId: string
-  status: string
-  expiresAt: string
-  createdAt: string
-}
-
-interface TeamData {
-  members: TeamMember[]
-  invitations: Invitation[]
-}
+import { ConfirmDeleteButton } from './ConfirmDeleteButton'
+import { InviteMemberModal } from './InviteMemberModal'
+import { useTeam } from './use-team'
 
 export default function TeamPage() {
   const t = useTranslations('teamPage')
-  const tCommon = useTranslations('common')
   const tStatus = useTranslations('status')
   const locale = useLocale()
   const dateLocale = locale === 'th' ? th : enUS
-  const [data, setData] = useState<TeamData | null>(null)
-  const [isLoading, setIsLoading] = useState(true)
   const [isInviteModalOpen, setIsInviteModalOpen] = useState(false)
-  const [inviteEmail, setInviteEmail] = useState('')
-  const [isInviting, setIsInviting] = useState(false)
-  const [currentUser, setCurrentUser] = useState<any>(null)
-  const [error, setError] = useState('')
-
-  useEffect(() => {
-    async function fetchData() {
-      try {
-        const [userRes, teamRes] = await Promise.all([
-          api.get<any>('/api/auth/me'),
-          api.get<TeamData>('/api/tenant/members'),
-        ])
-
-        if (userRes.data) setCurrentUser(userRes.data)
-        if (teamRes.error) {
-          setError(teamRes.error)
-          setData({ members: [], invitations: [] })
-        } else {
-          setData(teamRes.data ?? { members: [], invitations: [] })
-        }
-      } catch {
-        setData({ members: [], invitations: [] })
-        toast.error(t('loadError'))
-      } finally {
-        setIsLoading(false)
-      }
-    }
-    fetchData()
-  }, [t])
-
-  const handleInvite = async (e: React.FormEvent) => {
-    e.preventDefault()
-    if (!inviteEmail) return
-    if (!currentUser?.tenantId) {
-      toast.error(t('missingTenant'))
-      return
-    }
-
-    setIsInviting(true)
-    try {
-      const res = await api.post('/api/tenant/invite', {
-        email: inviteEmail,
-        roleId: 'member',
-        tenantId: currentUser.tenantId,
-      })
-
-      if (res.error) {
-        toast.error(res.error)
-      } else {
-        toast.success(t('inviteSuccess'))
-        setIsInviteModalOpen(false)
-        setInviteEmail('')
-        const teamRes = await api.get<TeamData>('/api/tenant/members')
-        if (teamRes.data) setData(teamRes.data)
-      }
-    } catch {
-      toast.error(t('inviteError'))
-    } finally {
-      setIsInviting(false)
-    }
-  }
+  const { data, currentUser, isLoading, error, reloadTeam, dropMember, dropInvitation, canRemove } =
+    useTeam()
 
   if (isLoading) {
     return (
@@ -172,7 +87,7 @@ export default function TeamPage() {
               </tr>
             </thead>
             <tbody>
-              {data?.members.map((member) => (
+              {data.members.map((member) => (
                 <tr key={member.id} style={{ borderBottom: '1px solid var(--color-border)' }}>
                   <td className="p-4">
                     <div className="flex items-center gap-3">
@@ -216,18 +131,21 @@ export default function TeamPage() {
                     })}
                   </td>
                   <td className="p-4 text-right">
-                    <button
-                      disabled={member.id === currentUser?.id}
-                      className="text-xs font-medium px-3 py-1 rounded transition-opacity hover:opacity-70 disabled:opacity-30"
-                      style={{ color: 'var(--color-error, #e74c3c)' }}
-                    >
-                      {t('remove')}
-                    </button>
+                    {canRemove(member) && (
+                      <ConfirmDeleteButton
+                        url={`/api/tenant/members/${encodeURIComponent(member.id)}`}
+                        label={t('remove')}
+                        confirmMessage={t('removeConfirm', { name: member.name })}
+                        successMessage={t('removeSuccess')}
+                        errorMessage={t('removeError')}
+                        onDeleted={() => dropMember(member.id)}
+                      />
+                    )}
                   </td>
                 </tr>
               ))}
 
-              {data?.invitations.map((invite) => (
+              {data.invitations.map((invite) => (
                 <tr key={invite.id} style={{ borderBottom: '1px solid var(--color-border)' }}>
                   <td className="p-4">
                     <div className="flex items-center gap-3">
@@ -267,20 +185,19 @@ export default function TeamPage() {
                     })}
                   </td>
                   <td className="p-4 text-right">
-                    <button
-                      className="text-xs font-medium px-3 py-1 rounded transition-opacity hover:opacity-70"
-                      style={{
-                        color: 'var(--color-text-muted)',
-                        backgroundColor: 'var(--color-surface-mid)',
-                      }}
-                    >
-                      {t('cancelInvitation')}
-                    </button>
+                    <ConfirmDeleteButton
+                      url={`/api/tenant/invite/${encodeURIComponent(invite.id)}`}
+                      label={t('cancelInvitation')}
+                      confirmMessage={t('cancelConfirm', { email: invite.email })}
+                      successMessage={t('cancelSuccess')}
+                      errorMessage={t('cancelError')}
+                      onDeleted={() => dropInvitation(invite.id)}
+                    />
                   </td>
                 </tr>
               ))}
 
-              {data?.members.length === 0 && data?.invitations.length === 0 && (
+              {data.members.length === 0 && data.invitations.length === 0 && (
                 <tr>
                   <td
                     colSpan={5}
@@ -296,36 +213,12 @@ export default function TeamPage() {
         </div>
       </div>
 
-      <Modal
-        is_open={isInviteModalOpen}
+      <InviteMemberModal
+        isOpen={isInviteModalOpen}
+        tenantId={currentUser?.tenantId}
         onClose={() => setIsInviteModalOpen(false)}
-        title={t('inviteTitle')}
-      >
-        <form onSubmit={handleInvite} className="space-y-6 pt-4">
-          <Input
-            label={t('recipientEmail')}
-            type="email"
-            placeholder={t('recipientEmailPlaceholder')}
-            value={inviteEmail}
-            onChange={(e) => setInviteEmail(e.target.value)}
-            required
-          />
-          <div
-            className="bg-[var(--color-surface-mid)] p-4 rounded-lg text-xs"
-            style={{ color: 'var(--color-text-muted)' }}
-          >
-            {t('inviteHint')}
-          </div>
-          <div className="flex flex-col-reverse gap-3 mt-6 sm:flex-row sm:justify-end">
-            <Button variant="secondary" onClick={() => setIsInviteModalOpen(false)} type="button">
-              {tCommon('cancel')}
-            </Button>
-            <Button variant="primary" type="submit" isLoading={isInviting}>
-              {t('sendInvite')}
-            </Button>
-          </div>
-        </form>
-      </Modal>
+        onInvited={reloadTeam}
+      />
     </div>
   )
 }

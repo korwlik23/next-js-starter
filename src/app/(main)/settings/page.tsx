@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { useTranslations } from 'next-intl'
 import { useAuthStore } from '@/store/authStore'
 import { Skeleton, Input, Button } from '@/components/ui'
+import { DeleteAccountSection } from './DeleteAccountSection'
 import { useAuthDetails } from './use-auth-details'
 import { useEmailVerification } from './use-email-verification'
 import { useMfaSettings } from './use-mfa-settings'
@@ -360,15 +361,7 @@ export default function SettingsPage() {
             </div>
           </section>
 
-          <section className="p-4 sm:p-5 border border-[var(--color-error)]/20 rounded-[var(--radius-md)] bg-[var(--color-error)]/5">
-            <h2 className="text-sm font-bold mb-1 text-[var(--color-error)]">{t('dangerZone')}</h2>
-            <p className="text-xs mb-6" style={{ color: 'var(--color-text-muted)' }}>
-              {t('dangerDescription')}
-            </p>
-            <Button variant="danger" size="md">
-              {t('deleteAccount')}
-            </Button>
-          </section>
+          <DeleteAccountSection />
         </div>
 
         <div className="lg:col-span-4 space-y-5 sm:space-y-6">
