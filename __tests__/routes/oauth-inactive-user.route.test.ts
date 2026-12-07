@@ -33,7 +33,11 @@ jest.mock('next/server', () => ({
       headers: new Headers(),
       json: async () => body,
     }),
-    redirect: jest.fn(),
+    redirect: jest.fn((url: URL | string) => ({
+      status: 307,
+      headers: new Headers({ location: String(url) }),
+      cookies: { set: jest.fn() },
+    })),
   },
 }))
 
@@ -43,8 +47,29 @@ const oauthUserMock = jest.mocked(GetOAuthUserInfo)
 const signAccessMock = jest.mocked(signAccessToken)
 const signRefreshMock = jest.mocked(signRefreshToken)
 
+const STATE = 'a'.repeat(64)
+
 function request() {
-  return { nextUrl: new URL('https://app.example/api/auth/google/callback?code=valid') } as any
+  const nextUrl = new URL('https://app.example/api/auth/google/callback?code=valid')
+  nextUrl.searchParams.set('state', STATE)
+
+  return {
+    url: nextUrl.toString(),
+    nextUrl,
+    cookies: {
+      get: (name: string) => (name === 'oauth_state_google' ? { value: STATE } : undefined),
+    },
+  } as any
+}
+
+function expectGenericFailureRedirect(response: any) {
+  expect(response.status).toBe(307)
+  expect(response.headers.get('location')).toBe('https://app.example/login?error=sso_failed')
+  expect(response.cookies.set).toHaveBeenCalledWith(
+    'oauth_state_google',
+    '',
+    expect.objectContaining({ path: '/api/auth', maxAge: 0 })
+  )
 }
 
 describe('OAuth callback user eligibility', () => {
@@ -69,10 +94,7 @@ describe('OAuth callback user eligibility', () => {
     const response = await GET(request(), {
       params: Promise.resolve({ provider: 'google' }),
     } as any)
-    const body = await response.json()
-
-    expect(response.status).toBe(400)
-    expect(body.success).toBe(false)
+    expectGenericFailureRedirect(response)
     expect(db.account.update).not.toHaveBeenCalled()
     expect(db.account.create).not.toHaveBeenCalled()
     expect(signAccessMock).not.toHaveBeenCalled()
@@ -92,10 +114,7 @@ describe('OAuth callback user eligibility', () => {
     const response = await GET(request(), {
       params: Promise.resolve({ provider: 'google' }),
     } as any)
-    const body = await response.json()
-
-    expect(response.status).toBe(400)
-    expect(body.success).toBe(false)
+    expectGenericFailureRedirect(response)
     expect(db.account.create).not.toHaveBeenCalled()
     expect(db.user.create).not.toHaveBeenCalled()
     expect(signAccessMock).not.toHaveBeenCalled()

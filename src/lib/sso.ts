@@ -38,7 +38,11 @@ const PROVIDERS: Record<string, OAuthProviderConfig> = {
 /**
  * สร้าง URL สำหรับ redirect ไปหน้า login ของ provider
  */
-export function GetOAuthAuthorizeUrl(provider: string, callback_url: string): string | null {
+export function GetOAuthAuthorizeUrl(
+  provider: string,
+  callback_url: string,
+  state: string
+): string | null {
   const config = PROVIDERS[provider]
   if (!config || !config.client_id) {
     logger.warn(`[SSO] Provider '${provider}' is not configured`)
@@ -50,7 +54,7 @@ export function GetOAuthAuthorizeUrl(provider: string, callback_url: string): st
     redirect_uri: callback_url,
     response_type: 'code',
     scope: config.scopes.join(' '),
-    state: GenerateState(),
+    state,
   })
 
   return `${config.authorize_url}?${params.toString()}`
@@ -146,15 +150,6 @@ export async function GetOAuthUserInfo(
 export function IsProviderConfigured(provider: string): boolean {
   const config = PROVIDERS[provider]
   return !!(config?.client_id && config?.client_secret)
-}
-
-/**
- * สร้าง random state สำหรับ CSRF protection
- */
-function GenerateState(): string {
-  const array = new Uint8Array(32)
-  crypto.getRandomValues(array)
-  return Array.from(array, (b) => b.toString(16).padStart(2, '0')).join('')
 }
 
 /**

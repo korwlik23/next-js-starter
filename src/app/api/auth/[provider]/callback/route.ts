@@ -1,12 +1,13 @@
-import { NextRequest } from 'next/server'
-import { badRequest, serverError } from '@/utils/api'
-import { ExchangeCodeForToken, GetOAuthUserInfo } from '@/lib/sso'
+import { NextRequest, NextResponse } from 'next/server'
+import { ExchangeCodeForToken, GetOAuthUserInfo, IsProviderConfigured } from '@/lib/sso'
+import { logger } from '@/lib/logger'
+import { BuildAppRedirectUrl } from '@/lib/app-url'
+import { ClearOAuthStateCookie, GetOAuthStateCookieName, VerifyOAuthState } from '@/lib/oauth-state'
 import prisma from '@/lib/prisma'
 import { GenerateId } from '@/lib/ulid'
 import { signAccessToken, signRefreshToken } from '@/lib/jwt'
 import { authConfig } from '@/config'
 import { CreateAuditLog } from '@/lib/audit'
-import { NextResponse } from 'next/server'
 
 // ────────────────────────────────────────
 // OAuth Callback — /api/auth/[provider]/callback
@@ -18,22 +19,39 @@ interface RouteParams {
 }
 
 export async function GET(request: NextRequest, { params }: RouteParams) {
-  try {
-    const { provider } = await params
-    const code = request.nextUrl.searchParams.get('code')
+  let provider = ''
+  const failureRedirect = () => {
+    const response = NextResponse.redirect(
+      BuildAppRedirectUrl('/login?error=sso_failed', request.url)
+    )
+    ClearOAuthStateCookie(response, provider)
+    return response
+  }
 
-    if (!code) return badRequest('Missing authorization code')
+  try {
+    provider = (await params).provider
+    const state = request.nextUrl.searchParams.get('state')
+    const stateCookie = request.cookies.get(GetOAuthStateCookieName(provider))?.value
+
+    if (!VerifyOAuthState(state, stateCookie) || request.nextUrl.searchParams.has('error')) {
+      return failureRedirect()
+    }
+
+    if (!IsProviderConfigured(provider)) return failureRedirect()
+
+    const code = request.nextUrl.searchParams.get('code')
+    if (!code) return failureRedirect()
 
     // สร้าง callback URL สำหรับ exchange
     const callback_url = `${process.env.NEXT_PUBLIC_APP_URL}/api/auth/${provider}/callback`
 
     // 1. แลก code เป็น access token
     const token_data = await ExchangeCodeForToken(provider, code, callback_url)
-    if (!token_data) return badRequest('Failed to exchange token')
+    if (!token_data?.access_token) return failureRedirect()
 
     // 2. ดึงข้อมูลผู้ใช้จาก provider
     const user_info = await GetOAuthUserInfo(provider, token_data.access_token)
-    if (!user_info) return badRequest('Failed to get user info')
+    if (!user_info?.email) return failureRedirect()
 
     // 3. ค้นหา account ที่ผูกแล้ว
     const account = await prisma.account.findUnique({
@@ -58,7 +76,7 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
 
     if (account) {
       if (!account.user?.isActive || account.user.deletedAt) {
-        return badRequest('Account is inactive or deleted')
+        return failureRedirect()
       }
 
       // User exists — login
@@ -78,7 +96,7 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
       })
 
       if (existing_user && (!existing_user.isActive || existing_user.deletedAt)) {
-        return badRequest('Account is inactive or deleted')
+        return failureRedirect()
       }
 
       if (!existing_user) {
@@ -134,7 +152,7 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
     })
 
     if (!full_user || !full_user.isActive || full_user.deletedAt) {
-      return badRequest('User not found')
+      return failureRedirect()
     }
 
     // สร้าง JWT payload
@@ -187,8 +205,10 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
       maxAge: 7 * 24 * 60 * 60, // 7 วัน
     })
 
+    ClearOAuthStateCookie(response, provider)
     return response
   } catch (error) {
-    return serverError(error instanceof Error ? error.message : 'SSO callback failed')
+    logger.error('SSO callback failed', { provider, error })
+    return failureRedirect()
   }
 }

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { GetOAuthAuthorizeUrl, IsProviderConfigured } from '@/lib/sso'
+import { CreateOAuthState, SetOAuthStateCookie } from '@/lib/oauth-state'
 
 // ─────────────────────────────────────────
 // SSO LOGIN INITIATOR
@@ -20,11 +21,14 @@ export async function GET(
   const appUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000'
   const callbackUrl = `${appUrl}/api/auth/${provider}/callback`
 
-  const authorizeUrl = GetOAuthAuthorizeUrl(provider, callbackUrl)
+  const state = CreateOAuthState()
+  const authorizeUrl = GetOAuthAuthorizeUrl(provider, callbackUrl, state)
 
   if (!authorizeUrl) {
     return NextResponse.json({ error: 'Failed to generate authorization URL' }, { status: 500 })
   }
 
-  return NextResponse.redirect(authorizeUrl)
+  const response = NextResponse.redirect(authorizeUrl)
+  SetOAuthStateCookie(response, provider, state)
+  return response
 }
