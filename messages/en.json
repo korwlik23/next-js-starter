@@ -17,6 +17,17 @@
     "forgotPassword": "Forgot?",
     "signInToWorkspace": "Sign in to workspace",
     "authenticating": "Authenticating...",
+    "mfa": {
+      "prompt": "Enter your authentication code",
+      "codeLabel": "Authentication code",
+      "codePlaceholder": "123456 or recovery code",
+      "expiresAt": "Expires at {time}",
+      "verifying": "Verifying...",
+      "continue": "Continue",
+      "useAnotherAccount": "Use another account",
+      "invalidCode": "That code is not correct. Please try again.",
+      "expired": "This sign-in step has expired. Please sign in again."
+    },
     "initializeWorkspace": "Initialize my workspace",
     "creatingAccount": "Creating account...",
     "orContinueWith": "Or continue with",

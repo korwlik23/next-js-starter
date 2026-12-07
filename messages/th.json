@@ -17,6 +17,17 @@
     "forgotPassword": "ลืมรหัสผ่าน?",
     "signInToWorkspace": "เข้าสู่พื้นที่ทำงาน",
     "authenticating": "กำลังเข้าสู่ระบบ...",
+    "mfa": {
+      "prompt": "กรอกรหัสยืนยันตัวตนของคุณ",
+      "codeLabel": "รหัสยืนยันตัวตน",
+      "codePlaceholder": "123456 หรือรหัสกู้คืน",
+      "expiresAt": "หมดอายุเวลา {time}",
+      "verifying": "กำลังตรวจสอบ...",
+      "continue": "ดำเนินการต่อ",
+      "useAnotherAccount": "ใช้บัญชีอื่น",
+      "invalidCode": "รหัสไม่ถูกต้อง กรุณาลองใหม่",
+      "expired": "ขั้นตอนนี้หมดอายุแล้ว กรุณาเข้าสู่ระบบอีกครั้ง"
+    },
     "initializeWorkspace": "เริ่มต้นพื้นที่ทำงาน",
     "creatingAccount": "กำลังสร้างบัญชี...",
     "orContinueWith": "หรือเข้าสู่ระบบด้วย",

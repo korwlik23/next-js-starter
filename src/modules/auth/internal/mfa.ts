@@ -176,7 +176,12 @@ export async function VerifyMfaChallengeService(challengeId: string, code: strin
     },
   })
 
-  if (!challenge || challenge.consumedAt || challenge.expiresAt < new Date()) {
+  const now = new Date()
+  if (!challenge || challenge.consumedAt || challenge.expiresAt <= now) {
+    throw new Error('MFA_CHALLENGE_INVALID')
+  }
+
+  if (!challenge.user?.isActive || challenge.user.deletedAt) {
     throw new Error('MFA_CHALLENGE_INVALID')
   }
 
@@ -193,20 +198,28 @@ export async function VerifyMfaChallengeService(challengeId: string, code: strin
   const payload = { ...BuildTokenPayload(challenge.user), sid: sessionId }
   const tokens = await signAuthTokens(payload)
 
-  await prisma.$transaction([
-    prisma.mfaChallenge.update({
-      where: { id: challenge.id },
-      data: { consumedAt: new Date() },
-    }),
-    prisma.refreshToken.create({
+  await prisma.$transaction(async (transaction) => {
+    const claimedAt = new Date()
+    const claim = await transaction.mfaChallenge.updateMany({
+      where: {
+        id: challenge.id,
+        consumedAt: null,
+        expiresAt: { gt: claimedAt },
+      },
+      data: { consumedAt: claimedAt },
+    })
+
+    if (claim.count !== 1) throw new Error('MFA_CHALLENGE_INVALID')
+
+    await transaction.refreshToken.create({
       data: {
         id: sessionId,
         userId: challenge.userId,
         token: tokens.refreshToken,
         expiresAt: new Date(Date.now() + REFRESH_TOKEN_EXPIRES_MS),
       },
-    }),
-  ])
+    })
+  })
 
   return { tokens, user: payload }
 }

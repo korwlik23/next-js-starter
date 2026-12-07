@@ -6,8 +6,11 @@ import { ClearOAuthStateCookie, GetOAuthStateCookieName, VerifyOAuthState } from
 import prisma from '@/lib/prisma'
 import { GenerateId } from '@/lib/ulid'
 import { setAuthCookies } from '@/lib/auth'
-import { IssueSessionService } from '@/modules/auth/service'
+import { IssueSessionOrMfaChallengeService } from '@/modules/auth/service'
 import { CreateAuditLog } from '@/lib/audit'
+import { SetMfaChallengeCookie } from '@/lib/mfa-challenge-cookie'
+import { describeError } from '@/utils/describe-error'
+import { getRequestMetadata } from '@/utils/request'
 
 // ────────────────────────────────────────
 // OAuth Callback — /api/auth/[provider]/callback
@@ -51,7 +54,7 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
 
     // 2. ดึงข้อมูลผู้ใช้จาก provider
     const user_info = await GetOAuthUserInfo(provider, token_data.access_token)
-    if (!user_info?.email) return failureRedirect()
+    if (!user_info?.provider_id) return failureRedirect()
 
     // 3. ค้นหา account ที่ผูกแล้ว
     const account = await prisma.account.findUnique({
@@ -90,6 +93,8 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
         },
       })
     } else {
+      if (!user_info.email) return failureRedirect()
+
       // ค้นหาด้วย email ก่อน — อาจมี user อยู่แล้วจาก password login
       let existing_user = await prisma.user.findUnique({
         where: { email: user_info.email },
@@ -106,6 +111,7 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
             id: GenerateId(),
             name: user_info.name,
             email: user_info.email,
+            emailVerifiedAt: new Date(),
             password: '', // SSO user ไม่มี password
             avatar: user_info.avatar,
           },
@@ -137,8 +143,30 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
       })
     }
 
-    // 4. ออก token และบันทึก refresh-token session
-    const { tokens, user } = await IssueSessionService(user_id)
+    // 4. ส่งผู้ใช้ไปยืนยัน MFA หรือออก session
+    const loginResult = await IssueSessionOrMfaChallengeService(
+      user_id,
+      getRequestMetadata(request)
+    )
+
+    if (loginResult.mfaRequired) {
+      await CreateAuditLog({
+        action: 'AUTH_LOGIN_MFA_REQUIRED',
+        userId: user_id,
+        entity: 'User',
+        entityId: user_id,
+        metadata: { provider },
+      })
+
+      const response = NextResponse.redirect(
+        BuildAppRedirectUrl('/login?mfa=required', request.url)
+      )
+      SetMfaChallengeCookie(response, loginResult.challengeId, new Date(loginResult.expiresAt))
+      ClearOAuthStateCookie(response, provider)
+      return response
+    }
+
+    const { tokens, user } = loginResult
 
     // บันทึก Audit Log
     await CreateAuditLog({
@@ -158,7 +186,7 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
     ClearOAuthStateCookie(response, provider)
     return response
   } catch (error) {
-    logger.error('SSO callback failed', { provider, error })
+    logger.error('SSO callback failed', { provider, error: describeError(error) })
     return failureRedirect()
   }
 }

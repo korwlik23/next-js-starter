@@ -17,6 +17,17 @@
     "forgotPassword": "パスワードを忘れた場合",
     "signInToWorkspace": "ワークスペースにログイン",
     "authenticating": "認証中...",
+    "mfa": {
+      "prompt": "認証コードを入力してください",
+      "codeLabel": "認証コード",
+      "codePlaceholder": "123456 またはリカバリーコード",
+      "expiresAt": "有効期限 {time}",
+      "verifying": "確認中...",
+      "continue": "続行",
+      "useAnotherAccount": "別のアカウントを使用",
+      "invalidCode": "コードが正しくありません。もう一度お試しください。",
+      "expired": "この手順の有効期限が切れました。もう一度ログインしてください。"
+    },
     "initializeWorkspace": "ワークスペースを初期化",
     "creatingAccount": "アカウント作成中...",
     "orContinueWith": "または次で続行",

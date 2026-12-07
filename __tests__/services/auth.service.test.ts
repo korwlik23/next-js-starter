@@ -5,11 +5,13 @@ import {
   RegisterService,
   ResetPasswordService,
   ResendEmailVerificationService,
+  VerifyMfaChallengeService,
 } from '@/modules/auth/service'
 import { AuthRepository } from '@/modules/auth/repository'
 import bcrypt from 'bcryptjs'
 import prisma from '@/lib/prisma'
 import { signAccessToken, signAuthTokens } from '@/lib/jwt'
+import { verifyTotpCode } from '@/lib/totp'
 
 // Mock dependencies
 jest.mock('@/modules/auth/repository')
@@ -40,6 +42,7 @@ jest.mock('@/lib/prisma', () => ({
     create: jest.fn(),
     findUnique: jest.fn(),
     update: jest.fn(),
+    updateMany: jest.fn(),
   },
   mfaRecoveryCode: {
     deleteMany: jest.fn(),
@@ -56,6 +59,15 @@ jest.mock('@/lib/jwt', () => ({
   }),
   verifyRefreshToken: jest.fn().mockResolvedValue('user-1'),
   signAccessToken: jest.fn().mockResolvedValue('mock-refreshed-access-token'),
+}))
+jest.mock('@/lib/totp', () => ({
+  buildTotpUri: jest.fn(),
+  decryptSecret: jest.fn().mockReturnValue('totp-secret'),
+  encryptSecret: jest.fn(),
+  generateRecoveryCodes: jest.fn(),
+  generateTotpSecret: jest.fn(),
+  hashRecoveryCode: jest.fn(),
+  verifyTotpCode: jest.fn().mockReturnValue(true),
 }))
 jest.mock('@/lib/inngest', () => ({
   inngest: {
@@ -293,6 +305,77 @@ describe('AuthService', () => {
       await expect(IssueSessionService('user-1')).rejects.toThrow('Account is inactive or deleted')
       expect(signAuthTokens).not.toHaveBeenCalled()
       expect(prisma.refreshToken.create).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('VerifyMfaChallengeService', () => {
+    const validChallenge = {
+      id: 'challenge-1',
+      userId: 'user-1',
+      expiresAt: new Date(Date.now() + 60_000),
+      consumedAt: null,
+      user: {
+        id: 'user-1',
+        email: 'user@example.com',
+        name: 'User',
+        tenantId: null,
+        isActive: true,
+        deletedAt: null,
+        roles: [],
+        mfaSetting: { enabled: true, secretEncrypted: 'encrypted-secret' },
+      },
+    }
+
+    it.each([
+      ['inactive', false, null],
+      ['deleted', true, new Date()],
+    ])(
+      'refuses an %s challenge user before checking the code',
+      async (_state, isActive, deletedAt) => {
+        ;(prisma.mfaChallenge.findUnique as jest.Mock).mockResolvedValue({
+          ...validChallenge,
+          user: { ...validChallenge.user, isActive, deletedAt },
+        })
+
+        await expect(VerifyMfaChallengeService('challenge-1', '123456')).rejects.toThrow(
+          'MFA_CHALLENGE_INVALID'
+        )
+        expect(verifyTotpCode).not.toHaveBeenCalled()
+        expect(prisma.$transaction).not.toHaveBeenCalled()
+      }
+    )
+
+    it('does not create a refresh token when another request already claimed the challenge', async () => {
+      ;(prisma.mfaChallenge.findUnique as jest.Mock).mockResolvedValue(validChallenge)
+      const updateMany = prisma.mfaChallenge.updateMany as jest.Mock
+      const createRefreshToken = prisma.refreshToken.create as jest.Mock
+      updateMany.mockResolvedValue({ count: 0 })
+      ;(prisma.$transaction as jest.Mock).mockImplementation(async (operation: any) => {
+        const transactionClient = {
+          mfaChallenge: prisma.mfaChallenge,
+          refreshToken: prisma.refreshToken,
+        }
+        return typeof operation === 'function'
+          ? operation(transactionClient)
+          : Promise.all(operation)
+      })
+
+      await expect(VerifyMfaChallengeService('challenge-1', '123456')).rejects.toThrow(
+        'MFA_CHALLENGE_INVALID'
+      )
+
+      expect(prisma.$transaction).toHaveBeenCalledTimes(1)
+      expect(updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            id: 'challenge-1',
+            consumedAt: null,
+            expiresAt: { gt: expect.any(Date) },
+          },
+          data: { consumedAt: expect.any(Date) },
+        })
+      )
+      expect(createRefreshToken).not.toHaveBeenCalled()
     })
   })
 

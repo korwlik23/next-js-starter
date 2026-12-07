@@ -3,9 +3,13 @@ import { logger } from '@/lib/logger'
 import { prisma } from '@/lib/prisma'
 import { ExchangeCodeForToken, GetOAuthUserInfo, IsProviderConfigured } from '@/lib/sso'
 import { setAuthCookies } from '@/lib/auth'
-import { IssueSessionService } from '@/modules/auth/service'
+import { IssueSessionOrMfaChallengeService } from '@/modules/auth/service'
 import { BuildAppRedirectUrl } from '@/lib/app-url'
 import { ClearOAuthStateCookie, GetOAuthStateCookieName, VerifyOAuthState } from '@/lib/oauth-state'
+import { SetMfaChallengeCookie } from '@/lib/mfa-challenge-cookie'
+import { CreateAuditLog } from '@/lib/audit'
+import { describeError } from '@/utils/describe-error'
+import { getRequestMetadata } from '@/utils/request'
 
 // ─────────────────────────────────────────
 // SSO / OAUTH PROVIDER CALLBACK
@@ -77,11 +81,12 @@ export async function GET(
           id: ulid(),
           name: userProfile.name,
           email: userProfile.email,
+          emailVerifiedAt: new Date(),
           password: '', // ไม่มีพาสเวิร์ดเนื่องจากมาจาก SSO
           avatar: userProfile.avatar,
         },
       })
-      logger.info(`[SSO] Created new user via ${provider}: ${user.email}`)
+      logger.info(`[SSO] Created new user via ${provider}`)
     } else if (!user.avatar && userProfile.avatar) {
       // Update avatar if not present
       user = await prisma.user.update({
@@ -109,7 +114,37 @@ export async function GET(
     // ─────────────────────────────────────────
     // 4. Issue auth session and set cookies
     // ─────────────────────────────────────────
-    const { tokens } = await IssueSessionService(user.id)
+    const loginResult = await IssueSessionOrMfaChallengeService(
+      user.id,
+      getRequestMetadata(request)
+    )
+
+    if (loginResult.mfaRequired) {
+      await CreateAuditLog({
+        action: 'AUTH_LOGIN_MFA_REQUIRED',
+        userId: user.id,
+        entity: 'User',
+        entityId: user.id,
+        metadata: { provider },
+      })
+
+      const response = NextResponse.redirect(
+        BuildAppRedirectUrl('/login?mfa=required', request.url)
+      )
+      SetMfaChallengeCookie(response, loginResult.challengeId, new Date(loginResult.expiresAt))
+      ClearOAuthStateCookie(response, provider)
+      return response
+    }
+
+    const { tokens, user: sessionUser } = loginResult
+
+    await CreateAuditLog({
+      action: 'USER_SSO_LOGIN',
+      userId: sessionUser.sub,
+      entity: 'User',
+      entityId: sessionUser.sub,
+      metadata: { provider },
+    })
 
     // Redirect ส่งกลับไปที่หน้าหลักระบบพร้อม set cookies
     const response = NextResponse.redirect(`${appUrl}/dashboard?sso_success=1`)
@@ -117,8 +152,8 @@ export async function GET(
     ClearOAuthStateCookie(response, provider)
 
     return response
-  } catch (error: any) {
-    logger.error('SSO Callback error:', { message: error.message, error })
+  } catch (error) {
+    logger.error('SSO Callback error:', { provider, error: describeError(error) })
     return OAuthFailureRedirect(request, provider)
   }
 }

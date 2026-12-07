@@ -4,6 +4,7 @@
 // ────────────────────────────────────────
 
 import { logger } from '@/lib/logger'
+import { describeError } from '@/utils/describe-error'
 
 // ─── OAuth Provider Config
 interface OAuthProviderConfig {
@@ -33,6 +34,12 @@ const PROVIDERS: Record<string, OAuthProviderConfig> = {
     userinfo_url: 'https://api.github.com/user',
     scopes: ['read:user', 'user:email'],
   },
+}
+
+/** ไม่เก็บข้อความ เพราะ error ของ fetch อาจมีค่า Authorization header ติดมา */
+function describeFetchError(error: unknown) {
+  const { name, code } = describeError(error)
+  return { name, code }
 }
 
 /**
@@ -94,7 +101,7 @@ export async function ExchangeCodeForToken(
 
     return await res.json()
   } catch (error) {
-    logger.error(`[SSO] Token exchange error for ${provider}`, { error })
+    logger.error(`[SSO] Token exchange error for ${provider}`, { error: describeFetchError(error) })
     return null
   }
 }
@@ -105,7 +112,7 @@ export async function ExchangeCodeForToken(
 export async function GetOAuthUserInfo(
   provider: string,
   access_token: string
-): Promise<{ email: string; name: string; avatar?: string; provider_id: string } | null> {
+): Promise<{ email: string | null; name: string; avatar?: string; provider_id: string } | null> {
   const config = PROVIDERS[provider]
   if (!config) return null
 
@@ -120,26 +127,79 @@ export async function GetOAuthUserInfo(
 
     // แปลงข้อมูลให้อยู่ในรูปแบบเดียวกัน
     if (provider === 'google') {
+      const providerId = typeof data.sub === 'string' ? data.sub.trim() : ''
+      if (!providerId) return null
+
+      const emailVerified = data.email_verified === true || data.email_verified === 'true'
+      const email =
+        emailVerified && typeof data.email === 'string' && data.email.trim()
+          ? data.email.trim().toLowerCase()
+          : null
+
       return {
-        email: data.email,
-        name: data.name,
-        avatar: data.picture,
-        provider_id: data.sub,
+        email,
+        name: typeof data.name === 'string' ? data.name : '',
+        avatar: typeof data.picture === 'string' ? data.picture : undefined,
+        provider_id: providerId,
       }
     }
 
     if (provider === 'github') {
+      const providerId =
+        typeof data.id === 'number' && Number.isSafeInteger(data.id) && data.id > 0
+          ? String(data.id)
+          : typeof data.id === 'string'
+            ? data.id.trim()
+            : ''
+      if (!providerId) return null
+
+      let email: string | null = null
+      try {
+        const emailsRes = await fetch('https://api.github.com/user/emails', {
+          headers: { Authorization: `Bearer ${access_token}` },
+        })
+
+        if (!emailsRes.ok) {
+          logger.warn('[SSO] GitHub email lookup failed', { status: emailsRes.status })
+        } else {
+          const emails = await emailsRes.json()
+          if (Array.isArray(emails)) {
+            const primaryVerifiedEmail = emails.find(
+              (entry) =>
+                entry?.primary === true &&
+                entry?.verified === true &&
+                typeof entry?.email === 'string' &&
+                entry.email.trim()
+            )?.email
+
+            if (typeof primaryVerifiedEmail === 'string') {
+              email = primaryVerifiedEmail.trim().toLowerCase()
+            }
+          }
+        }
+      } catch (error) {
+        // บัญชีที่ผูกไว้แล้วยังเข้าได้ด้วย provider id แม้ดึงอีเมลไม่สำเร็จ
+        logger.warn('[SSO] GitHub email lookup failed', { error: describeFetchError(error) })
+      }
+
       return {
-        email: data.email,
-        name: data.name || data.login,
-        avatar: data.avatar_url,
-        provider_id: String(data.id),
+        email,
+        name:
+          typeof data.name === 'string' && data.name
+            ? data.name
+            : typeof data.login === 'string'
+              ? data.login
+              : '',
+        avatar: typeof data.avatar_url === 'string' ? data.avatar_url : undefined,
+        provider_id: providerId,
       }
     }
 
     return null
   } catch (error) {
-    logger.error(`[SSO] UserInfo fetch error for ${provider}`, { error })
+    logger.error(`[SSO] UserInfo fetch failed for ${provider}`, {
+      error: describeFetchError(error),
+    })
     return null
   }
 }

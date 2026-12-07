@@ -33,6 +33,17 @@ export async function IssueSessionService(userId: string) {
   return { tokens, user: payload }
 }
 
+/** ส่งผู้ใช้ไปยืนยัน MFA หรือออก session ตามการตั้งค่าของบัญชี */
+export async function IssueSessionOrMfaChallengeService(
+  userId: string,
+  context: LoginContext = {}
+): Promise<LoginServiceResult> {
+  const mfaSetting = await prisma.userMfaSetting.findUnique({ where: { userId } })
+  if (mfaSetting?.enabled) return createMfaChallenge(userId, context)
+
+  return IssueSessionService(userId)
+}
+
 /**
  * ล็อกอินด้วยอีเมลและรหัสผ่าน
  *
@@ -63,17 +74,13 @@ export async function LoginService(
     throw new Error('AUTH_EMAIL_NOT_VERIFIED')
   }
 
-  const mfaSetting = await prisma.userMfaSetting.findUnique({ where: { userId: user.id } })
-  if (mfaSetting?.enabled) {
-    await clearLoginFailures(email, context.ipAddress)
-    return createMfaChallenge(user.id, context)
-  }
-
-  const issuedSession = await IssueSessionService(user.id)
+  const loginResult = await IssueSessionOrMfaChallengeService(user.id, context)
 
   await clearLoginFailures(email, context.ipAddress)
+  if (loginResult.mfaRequired) return loginResult
+
   logger.info(`User logged in: ${user.email}`)
-  return issuedSession
+  return loginResult
 }
 
 /**

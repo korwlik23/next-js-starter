@@ -45,6 +45,7 @@ jest.mock('@/lib/prisma', () => {
       upsert: jest.fn(),
     },
     user: { findUnique: jest.fn(), create: jest.fn(), update: jest.fn() },
+    userMfaSetting: { findUnique: jest.fn() },
     role: { findFirst: jest.fn() },
     userRole: { create: jest.fn(), findMany: jest.fn() },
     refreshToken: { create: jest.fn() },
@@ -114,6 +115,7 @@ function makeRequest({
   return {
     url: url.toString(),
     nextUrl: url,
+    headers: new Headers(),
     cookies: {
       get: (name: string) => (cookies[name] ? { name, value: cookies[name] } : undefined),
     },
@@ -218,6 +220,7 @@ describe.each(callbacks)('%s OAuth state validation', (_name, callback, callback
       name: 'Person',
       avatar: null,
     } as any)
+    db.userMfaSetting.findUnique.mockResolvedValue(null)
     jest.mocked(IsProviderConfigured).mockReturnValue(true)
     jest.mocked(signAccessToken).mockResolvedValue('access-token' as any)
     jest.mocked(signRefreshToken).mockResolvedValue('refresh-token' as any)

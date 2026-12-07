@@ -1,19 +1,15 @@
 'use client'
 
-import { type FormEvent, useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { useTranslations } from 'next-intl'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { createLoginSchema, type LoginInput } from '@/modules/auth/schema'
-import { useAuthStore } from '@/store/authStore'
+import { type AuthUser, useAuthStore } from '@/store/authStore'
 import { getSafeCallbackPath } from '@/utils/callback-url'
 import toast from 'react-hot-toast'
-
-type MfaChallengeState = {
-  challengeId: string
-  expiresAt: string
-}
+import { MfaCodeForm, type MfaChallengeState } from './MfaCodeForm'
 
 /** กลับไปหน้าที่ผู้ใช้ตั้งใจเปิดก่อนถูกพามาเข้าสู่ระบบ */
 function RedirectAfterLogin() {
@@ -27,8 +23,6 @@ export default function LoginPage() {
   const setUser = useAuthStore((s) => s.setUser)
   const [server_error, setServerError] = useState('')
   const [mfaChallenge, setMfaChallenge] = useState<MfaChallengeState | null>(null)
-  const [mfaCode, setMfaCode] = useState('')
-  const [isVerifyingMfa, setIsVerifyingMfa] = useState(false)
   const loginSchema = useMemo(
     () =>
       createLoginSchema({
@@ -55,11 +49,17 @@ export default function LoginPage() {
       window.history.replaceState(null, '', '/login')
     }
     if (params.get('error') === 'sso_failed') setServerError(t('errors.ssoFailed'))
+    if (params.get('mfa') === 'required') setMfaChallenge({})
   }, [t])
+
+  function CompleteLogin(user: AuthUser) {
+    setUser(user)
+    toast.success(t('successLogin'))
+    RedirectAfterLogin()
+  }
 
   async function HandleSubmit(data: LoginInput) {
     setServerError('')
-    setMfaCode('')
     try {
       const res = await fetch('/api/auth/login', {
         method: 'POST',
@@ -80,53 +80,24 @@ export default function LoginPage() {
           challengeId: json.data.challengeId,
           expiresAt: json.data.expiresAt,
         })
-        toast.success('Enter your authentication code')
+        toast.success(t('mfa.prompt'))
         return
       }
 
-      setUser(json.data.user)
-      toast.success(t('successLogin'))
-      RedirectAfterLogin()
+      CompleteLogin(json.data.user)
     } catch {
       setServerError(t('errors.network'))
       toast.error(t('errors.network'))
     }
   }
 
-  async function HandleMfaSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    if (!mfaChallenge) return
-
-    setServerError('')
-    setIsVerifyingMfa(true)
-
-    try {
-      const res = await fetch('/api/auth/mfa/verify', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          challengeId: mfaChallenge.challengeId,
-          code: mfaCode.trim(),
-        }),
-      })
-      const json = await res.json()
-
-      if (!res.ok) {
-        const error_msg = json.message ?? t('errors.server')
-        setServerError(error_msg)
-        toast.error(error_msg)
-        return
-      }
-
-      setUser(json.data.user)
-      toast.success(t('successLogin'))
-      RedirectAfterLogin()
-    } catch {
-      setServerError(t('errors.network'))
-      toast.error(t('errors.network'))
-    } finally {
-      setIsVerifyingMfa(false)
-    }
+  /** กลับไปฟอร์มอีเมล/รหัสผ่าน และเอา ?mfa ออกเพื่อไม่ให้ reload แล้วกลับมาหน้ารหัส */
+  function LeaveMfaStep(message = '') {
+    const url = new URL(window.location.href)
+    url.searchParams.delete('mfa')
+    window.history.replaceState(null, '', `${url.pathname}${url.search}`)
+    setMfaChallenge(null)
+    setServerError(message)
   }
 
   return (
@@ -144,74 +115,12 @@ export default function LoginPage() {
       </header>
 
       {mfaChallenge ? (
-        <form onSubmit={HandleMfaSubmit} className="space-y-6" noValidate>
-          <div className="space-y-2">
-            <label
-              className="text-[10px] font-black uppercase"
-              style={{ color: 'var(--color-text-subtle)' }}
-              htmlFor="mfa-code"
-            >
-              Authentication code
-            </label>
-            <input
-              id="mfa-code"
-              type="text"
-              inputMode="text"
-              autoComplete="one-time-code"
-              placeholder="123456 or recovery code"
-              className="editorial-input w-full shadow-sm"
-              value={mfaCode}
-              onChange={(event) => setMfaCode(event.target.value)}
-              required
-            />
-            <p className="text-[10px] font-bold" style={{ color: 'var(--color-text-subtle)' }}>
-              Expires at {new Date(mfaChallenge.expiresAt).toLocaleTimeString()}
-            </p>
-          </div>
-
-          {server_error && (
-            <div className="p-4 rounded-[var(--radius-md)] bg-[var(--color-error)]/10 border border-[var(--color-error)]/20 text-[var(--color-error)] text-[10px] font-black uppercase flex items-center gap-3">
-              <span className="material-symbols-outlined text-sm">error</span>
-              {server_error}
-            </div>
-          )}
-
-          <div className="flex flex-col gap-3 pt-2">
-            <button
-              type="submit"
-              disabled={isVerifyingMfa || !mfaCode.trim()}
-              className="btn-primary w-full text-[10px] font-black uppercase shadow-sm flex items-center justify-center gap-2 group disabled:opacity-50"
-            >
-              {isVerifyingMfa ? (
-                <>
-                  <span className="material-symbols-outlined text-sm animate-spin">
-                    progress_activity
-                  </span>
-                  Verifying
-                </>
-              ) : (
-                <>
-                  Continue
-                  <span className="material-symbols-outlined text-base transition-transform group-hover:translate-x-1">
-                    arrow_right_alt
-                  </span>
-                </>
-              )}
-            </button>
-            <button
-              type="button"
-              className="w-full text-[10px] font-black uppercase hover:text-[var(--color-primary)] transition-colors"
-              style={{ color: 'var(--color-text-faint)' }}
-              onClick={() => {
-                setMfaChallenge(null)
-                setMfaCode('')
-                setServerError('')
-              }}
-            >
-              Use another account
-            </button>
-          </div>
-        </form>
+        <MfaCodeForm
+          challenge={mfaChallenge}
+          onVerified={CompleteLogin}
+          onExpired={() => LeaveMfaStep(t('mfa.expired'))}
+          onCancel={() => LeaveMfaStep()}
+        />
       ) : (
         <form
           method="post"

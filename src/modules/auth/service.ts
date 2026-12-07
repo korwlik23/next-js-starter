@@ -25,6 +25,7 @@ export { BuildTokenPayload, GetUserWithPermissions } from './internal/principal'
 
 export {
   IssueSessionService,
+  IssueSessionOrMfaChallengeService,
   LoginService,
   LogoutService,
   RefreshTokenService,
