@@ -38,7 +38,8 @@
       "server": "Something went wrong. Please try again.",
       "network": "Unable to connect to the server",
       "missingRefreshToken": "No refresh token",
-      "invalidRefreshToken": "Invalid or expired refresh token"
+      "invalidRefreshToken": "Invalid or expired refresh token",
+      "ssoFailed": "Sign-in with the provider was not completed. Please try again."
     }
   },
   "validation": {
@@ -187,6 +188,22 @@
       "notificationUpdated": "Notification status updated successfully",
       "notificationUpdateError": "Unable to update notification",
       "teamMembersLoadError": "Unable to load team members",
+      "teamMemberNotFound": "Team member not found",
+      "teamCannotRemoveSelf": "You cannot remove yourself from the team",
+      "teamRemoveForbidden": "You do not have permission to remove this team member",
+      "teamMemberRemoveError": "Unable to remove team member",
+      "invitationSent": "Invitation sent",
+      "invitationAccepted": "You joined the team",
+      "invitationCancelled": "Invitation cancelled",
+      "inviteInvalid": "This invitation is invalid or no longer available",
+      "inviteLoginRequired": "Sign in to the invited account to accept this invitation",
+      "inviteEmailMismatch": "Sign in with the email address that received this invitation",
+      "inviteAccountIneligible": "This account cannot join this team",
+      "inviteNotFound": "Pending invitation not found",
+      "accountPasswordNotSet": "Set a password before deleting your account",
+      "accountInvalidCredentials": "The password is incorrect",
+      "accountLastAdmin": "Transfer admin ownership before deleting this account",
+      "accountDeleted": "Account deleted",
       "userCreated": "User created successfully",
       "userUpdated": "User updated successfully",
       "userDeleted": "User deleted successfully",
@@ -233,7 +250,8 @@
       "featureUpdated": "Feature \"{key}\" updated",
       "featureLoadError": "Unable to load feature flags",
       "featureUpdateError": "Unable to update feature flag",
-      "tenantCreateFailed": "Unable to create tenant"
+      "tenantCreateFailed": "Unable to create tenant",
+      "accountDeleteLocked": "Too many incorrect attempts. Please try again later."
     }
   },
   "translationsAdmin": {
@@ -541,14 +559,16 @@
     "confirmNewPassword": "Confirm New Password",
     "updatePassword": "Update Password",
     "dangerZone": "Danger Zone",
-    "dangerDescription": "Permanently delete your account and all associated data. This action cannot be undone.",
+    "dangerDescription": "Close your account and sign out on every device. You will not be able to sign in again.",
     "deleteAccount": "Delete Account",
     "accountDetails": "Account Details",
     "memberRole": "Member Role",
     "userIdentifier": "User Identifier",
     "quickLinks": "Quick Links",
     "billingPortal": "Billing Portal",
-    "manageTeam": "Manage Team"
+    "manageTeam": "Manage Team",
+    "deleteAccountConfirm": "Your account will be closed and signed out on every device. Enter your password to confirm.",
+    "deleteAccountError": "Unable to delete your account. Please try again."
   },
   "userPage": {
     "title": "User Directory",
@@ -602,7 +622,13 @@
     "recipientEmail": "Recipient email",
     "recipientEmailPlaceholder": "example@email.com",
     "inviteHint": "Invitations expire in 7 days. The recipient will receive an email link to sign in and join the team automatically.",
-    "sendInvite": "Send invitation"
+    "sendInvite": "Send invitation",
+    "cancelConfirm": "Cancel the invitation for {email}? The link in their email will stop working.",
+    "cancelSuccess": "Invitation cancelled",
+    "cancelError": "Unable to cancel invitation",
+    "removeConfirm": "Remove {name} from the team? They will be signed out and lose access, but their account is kept.",
+    "removeSuccess": "Member removed",
+    "removeError": "Unable to remove member"
   },
   "apiKeysPage": {
     "title": "API Keys",
@@ -1046,5 +1072,24 @@
     "status": "Status",
     "createdAt": "Created at",
     "actions": "Actions"
+  },
+  "invitePage": {
+    "title": "Join {team}",
+    "description": "{email} has been invited to join as {role}.",
+    "email": "Email",
+    "name": "Full name",
+    "password": "Password",
+    "passwordHint": "At least 8 characters",
+    "confirmPassword": "Confirm password",
+    "createAndJoin": "Create account and join",
+    "join": "Join team",
+    "signIn": "Sign in to continue",
+    "switchAccount": "Sign in with another account",
+    "invalidTitle": "Invitation unavailable",
+    "invalidDescription": "This invitation is invalid, has expired, or has already been used. Ask your team to send a new one.",
+    "loadErrorTitle": "Unable to load invitation",
+    "networkError": "Something went wrong. Check your connection and try again.",
+    "retry": "Try again",
+    "backToLogin": "Back to sign in"
   }
 }

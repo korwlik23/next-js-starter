@@ -2,12 +2,12 @@
 
 import { type FormEvent, useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
-import { useRouter } from 'next/navigation'
 import { useTranslations } from 'next-intl'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { createLoginSchema, type LoginInput } from '@/modules/auth/schema'
 import { useAuthStore } from '@/store/authStore'
+import { getSafeCallbackPath } from '@/utils/callback-url'
 import toast from 'react-hot-toast'
 
 type MfaChallengeState = {
@@ -15,8 +15,13 @@ type MfaChallengeState = {
   expiresAt: string
 }
 
+/** กลับไปหน้าที่ผู้ใช้ตั้งใจเปิดก่อนถูกพามาเข้าสู่ระบบ */
+function RedirectAfterLogin() {
+  const params = new URLSearchParams(window.location.search)
+  window.location.assign(getSafeCallbackPath(params.get('callbackUrl')))
+}
+
 export default function LoginPage() {
-  const router = useRouter()
   const t = useTranslations('auth')
   const tValidation = useTranslations('validation')
   const setUser = useAuthStore((s) => s.setUser)
@@ -49,7 +54,8 @@ export default function LoginPage() {
     if (params.has('email') || params.has('password')) {
       window.history.replaceState(null, '', '/login')
     }
-  }, [])
+    if (params.get('error') === 'sso_failed') setServerError(t('errors.ssoFailed'))
+  }, [t])
 
   async function HandleSubmit(data: LoginInput) {
     setServerError('')
@@ -80,9 +86,7 @@ export default function LoginPage() {
 
       setUser(json.data.user)
       toast.success(t('successLogin'))
-      router.replace('/dashboard')
-      router.refresh()
-      window.location.assign('/dashboard')
+      RedirectAfterLogin()
     } catch {
       setServerError(t('errors.network'))
       toast.error(t('errors.network'))
@@ -116,9 +120,7 @@ export default function LoginPage() {
 
       setUser(json.data.user)
       toast.success(t('successLogin'))
-      router.replace('/dashboard')
-      router.refresh()
-      window.location.assign('/dashboard')
+      RedirectAfterLogin()
     } catch {
       setServerError(t('errors.network'))
       toast.error(t('errors.network'))

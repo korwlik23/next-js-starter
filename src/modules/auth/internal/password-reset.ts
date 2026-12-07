@@ -49,8 +49,8 @@ export async function ResetPasswordService(input_data: ResetPasswordInput) {
   }
 
   const user = await AuthRepository.findUserByEmail(reset_token.email)
-  if (!user) {
-    throw new Error('ไม่พบข้อมูลผู้ใช้')
+  if (!user || !user.isActive || user.deletedAt) {
+    throw new Error('Account is inactive or deleted')
   }
 
   const hashed_password = await bcrypt.hash(input_data.password, 12)

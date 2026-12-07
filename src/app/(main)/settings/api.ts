@@ -18,6 +18,10 @@ export function changePasswordRequest(
   return api.patch(`/api/user/${userId}`, input)
 }
 
+export function deleteAccountRequest(password: string) {
+  return api.delete('/api/auth/me', { password })
+}
+
 export function resendVerificationRequest() {
   return api.post<{ sent: boolean; alreadyVerified: boolean }>('/api/auth/verify-email/resend', {})
 }

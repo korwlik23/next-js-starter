@@ -2,8 +2,6 @@ import prisma from '@/lib/prisma'
 import { GenerateId } from '@/lib/ulid'
 import { logger } from '@/lib/logger'
 import type { CreateTenantInput, UpdateTenantInput } from './schema'
-import { ulid } from 'ulid'
-import { EmailService } from '@/services/email.service'
 import { TenantRepository } from './repository'
 
 // ────────────────────────────────────────
@@ -130,6 +128,15 @@ export async function GetMembersAndInvitationsService(tenantId: string) {
   // 2. ดึงข้อมูลการเชิญที่ยังค้างอยู่
   const invitations = await prisma.invitation.findMany({
     where: { tenantId, status: 'pending', expiresAt: { gt: new Date() } },
+    select: {
+      id: true,
+      email: true,
+      tenantId: true,
+      roleId: true,
+      status: true,
+      expiresAt: true,
+      createdAt: true,
+    },
     orderBy: { createdAt: 'desc' },
   })
 
@@ -139,40 +146,4 @@ export async function GetMembersAndInvitationsService(tenantId: string) {
   }
 }
 
-export async function InviteUserService(
-  inviterId: string,
-  email: string,
-  roleId: string,
-  tenantId: string
-) {
-  const inviter = await prisma.user.findUnique({
-    where: { id: inviterId },
-  })
-  if (!inviter?.tenantId || inviter.tenantId !== tenantId) throw new Error('Forbidden')
-
-  const tenant = await prisma.tenant.findUnique({ where: { id: tenantId } })
-
-  const role = await prisma.role.findFirst({
-    where: {
-      AND: [{ OR: [{ id: roleId }, { name: roleId }] }, { OR: [{ tenantId }, { tenantId: null }] }],
-    },
-    select: { id: true },
-  })
-  if (!role) throw new Error('Invalid role for this tenant')
-
-  const existingUser = await prisma.user.findUnique({ where: { email } })
-  if (existingUser && existingUser.tenantId === tenantId) {
-    throw new Error('User is already in this team')
-  }
-
-  const token = ulid()
-  const expiresAt = new Date()
-  expiresAt.setDate(expiresAt.getDate() + 7)
-
-  const invite = await prisma.invitation.create({
-    data: { id: ulid(), email, tenantId, roleId: role.id, token, expiresAt },
-  })
-
-  await EmailService.SendTeamInviteEmail(email, inviter.name, tenant?.name || 'Your Team', token)
-  return invite
-}
+export { InviteUserService } from './invitation.service'

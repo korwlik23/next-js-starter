@@ -29,6 +29,8 @@ export { RegisterService } from './internal/registration'
 
 export { ForgotPasswordService, ResetPasswordService } from './internal/password-reset'
 
+export { AccountDeletionError, DeleteAccountService } from './internal/account-deletion'
+
 export type { LoginContext, LoginServiceResult } from './internal/types'
 
 // Backward-compatible aliases used by route handlers.

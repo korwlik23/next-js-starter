@@ -38,7 +38,8 @@
       "server": "エラーが発生しました。もう一度お試しください。",
       "network": "サーバーに接続できません",
       "missingRefreshToken": "リフレッシュトークンがありません",
-      "invalidRefreshToken": "リフレッシュトークンが無効か期限切れです"
+      "invalidRefreshToken": "リフレッシュトークンが無効か期限切れです",
+      "ssoFailed": "プロバイダーでのサインインが完了しませんでした。もう一度お試しください。"
     }
   },
   "validation": {
@@ -187,6 +188,22 @@
       "notificationUpdated": "通知ステータスを更新しました",
       "notificationUpdateError": "通知を更新できませんでした",
       "teamMembersLoadError": "チームメンバーを読み込めませんでした",
+      "teamMemberNotFound": "チームメンバーが見つかりません",
+      "teamCannotRemoveSelf": "自分自身をチームから削除することはできません",
+      "teamRemoveForbidden": "このチームメンバーを削除する権限がありません",
+      "teamMemberRemoveError": "チームメンバーを削除できませんでした",
+      "invitationSent": "招待を送信しました",
+      "invitationAccepted": "チームに参加しました",
+      "invitationCancelled": "招待をキャンセルしました",
+      "inviteInvalid": "この招待は無効か、利用できなくなっています",
+      "inviteLoginRequired": "招待を受け取ったアカウントでログインしてください",
+      "inviteEmailMismatch": "招待を受け取ったメールアドレスでログインしてください",
+      "inviteAccountIneligible": "このアカウントはチームに参加できません",
+      "inviteNotFound": "保留中の招待が見つかりません",
+      "accountPasswordNotSet": "アカウントを削除する前にパスワードを設定してください",
+      "accountInvalidCredentials": "パスワードが正しくありません",
+      "accountLastAdmin": "アカウントを削除する前に管理者権限を移譲してください",
+      "accountDeleted": "アカウントを削除しました",
       "userCreated": "ユーザーを作成しました",
       "userUpdated": "ユーザーを更新しました",
       "userDeleted": "ユーザーを削除しました",
@@ -233,7 +250,8 @@
       "featureUpdated": "機能「{key}」を更新しました",
       "featureLoadError": "機能フラグを読み込めませんでした",
       "featureUpdateError": "機能フラグを更新できませんでした",
-      "tenantCreateFailed": "テナントを作成できませんでした"
+      "tenantCreateFailed": "テナントを作成できませんでした",
+      "accountDeleteLocked": "試行回数が多すぎます。しばらくしてからもう一度お試しください。"
     }
   },
   "translationsAdmin": {
@@ -541,14 +559,16 @@
     "confirmNewPassword": "新しいパスワードの確認",
     "updatePassword": "パスワードを更新",
     "dangerZone": "デインジャーゾーン",
-    "dangerDescription": "アカウントと関連データを完全に削除します。この操作は取り消せません。",
+    "dangerDescription": "アカウントを閉鎖し、すべてのデバイスからサインアウトします。このアカウントでは再度サインインできません。",
     "deleteAccount": "アカウントを削除",
     "accountDetails": "アカウント詳細",
     "memberRole": "メンバーロール",
     "userIdentifier": "ユーザー識別子",
     "quickLinks": "クイックリンク",
     "billingPortal": "請求ポータル",
-    "manageTeam": "チームを管理"
+    "manageTeam": "チームを管理",
+    "deleteAccountConfirm": "アカウントが閉鎖され、すべてのデバイスからサインアウトされます。確認のためパスワードを入力してください。",
+    "deleteAccountError": "アカウントを削除できませんでした。もう一度お試しください。"
   },
   "userPage": {
     "title": "ユーザーディレクトリ",
@@ -602,7 +622,13 @@
     "recipientEmail": "宛先メールアドレス",
     "recipientEmailPlaceholder": "example@email.com",
     "inviteHint": "招待の有効期限は7日間です。受信者には、ログインして自動的にチームに参加するためのメールリンクが送信されます。",
-    "sendInvite": "招待を送信"
+    "sendInvite": "招待を送信",
+    "cancelConfirm": "{email} への招待をキャンセルしますか？メール内のリンクは使用できなくなります。",
+    "cancelSuccess": "招待をキャンセルしました",
+    "cancelError": "招待をキャンセルできませんでした",
+    "removeConfirm": "{name} をチームから削除しますか？サインアウトされアクセスできなくなりますが、アカウントは残ります。",
+    "removeSuccess": "メンバーを削除しました",
+    "removeError": "メンバーを削除できませんでした"
   },
   "apiKeysPage": {
     "title": "APIキー",
@@ -1046,5 +1072,24 @@
     "status": "ステータス",
     "createdAt": "作成日",
     "actions": "アクション"
+  },
+  "invitePage": {
+    "title": "{team} に参加",
+    "description": "{email} は {role} として招待されています。",
+    "email": "メールアドレス",
+    "name": "氏名",
+    "password": "パスワード",
+    "passwordHint": "8文字以上",
+    "confirmPassword": "パスワードの確認",
+    "createAndJoin": "アカウントを作成して参加",
+    "join": "チームに参加",
+    "signIn": "サインインして続行",
+    "switchAccount": "別のアカウントでサインイン",
+    "invalidTitle": "この招待は利用できません",
+    "invalidDescription": "この招待は無効か、期限切れか、すでに使用されています。チームに新しい招待を依頼してください。",
+    "loadErrorTitle": "招待を読み込めませんでした",
+    "networkError": "問題が発生しました。接続を確認して、もう一度お試しください。",
+    "retry": "再試行",
+    "backToLogin": "サインインに戻る"
   }
 }

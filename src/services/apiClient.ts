@@ -13,6 +13,8 @@ interface ApiClientOptions {
 interface ApiResult<T> {
   data: T | null
   error: string | null
+  /** รหัส error ที่เครื่องอ่านได้จาก API เช่น `INVITE_INVALID` */
+  code: string | null
   status: number
 }
 
@@ -73,18 +75,23 @@ export async function apiClient<T = unknown>(
 
   const status = res.status
 
-  if (status === 204) return { data: null, error: null, status }
+  if (status === 204) return { data: null, error: null, code: null, status }
 
   const json = await res.json().catch(() => null)
 
   if (!res.ok) {
-    return { data: null, error: json?.message ?? `HTTP ${status}`, status }
+    return {
+      data: null,
+      error: json?.message ?? `HTTP ${status}`,
+      code: typeof json?.code === 'string' ? json.code : null,
+      status,
+    }
   }
 
   // Keep pagination metadata available while unwrapping correlation-only success envelopes.
   const resultData = isPaginatedResponse(json) ? json : (json?.data ?? json)
 
-  return { data: resultData, error: null, status }
+  return { data: resultData, error: null, code: null, status }
 }
 
 // ─────────────────────────────────────────────
@@ -100,5 +107,5 @@ export const api = {
 
   put: <T>(url: string, body: unknown) => apiClient<T>(url, { method: 'PUT', body }),
 
-  delete: <T>(url: string) => apiClient<T>(url, { method: 'DELETE' }),
+  delete: <T>(url: string, body?: unknown) => apiClient<T>(url, { method: 'DELETE', body }),
 }
