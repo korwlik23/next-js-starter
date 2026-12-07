@@ -39,6 +39,22 @@ const storage =
   (globalForTenantContext.__tenantContextStorage = new AsyncLocalStorage<TenantContext>())
 
 /**
+ * รัน callback ในบริบท และเริ่มงาน async ที่คืนออกมาให้เสร็จในบริบทเดียวกัน
+ *
+ * PrismaPromise เป็นแบบ lazy คือยิง query ตอนถูกเรียก `.then` ถ้าปล่อยให้ผู้เรียก
+ * await ข้างนอก query จะเห็นบริบทของผู้เรียกแทนบริบทที่ตั้งใจ
+ */
+function runInContext<T>(context: TenantContext, callback: () => T): T {
+  return storage.run(context, () => {
+    const result = callback()
+    const then = (result as { then?: unknown } | null | undefined)?.then
+    if (typeof then !== 'function') return result
+
+    return (result as unknown as Promise<unknown>).then((value) => value) as unknown as T
+  })
+}
+
+/**
  * รัน callback ภายใต้บริบทของ tenant ที่ระบุ
  * ทุก prisma query ที่เกิดขึ้นข้างในจะถูกกรองด้วย tenantId นี้อัตโนมัติ
  */
@@ -46,7 +62,7 @@ export function runWithTenantContext<T>(
   context: Omit<TenantContext, 'unscoped' | 'unscopedReason'>,
   callback: () => T
 ): T {
-  return storage.run({ ...context }, callback)
+  return runInContext({ ...context }, callback)
 }
 
 /**
@@ -62,7 +78,7 @@ export function runUnscoped<T>(reason: string, callback: () => T): T {
 
   const current = storage.getStore()
 
-  return storage.run(
+  return runInContext(
     {
       tenantId: current?.tenantId ?? null,
       userId: current?.userId ?? null,

@@ -57,6 +57,10 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
     let user_id: string
 
     if (account) {
+      if (!account.user?.isActive || account.user.deletedAt) {
+        return badRequest('Account is inactive or deleted')
+      }
+
       // User exists — login
       user_id = account.userId
 
@@ -72,6 +76,10 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
       let existing_user = await prisma.user.findUnique({
         where: { email: user_info.email },
       })
+
+      if (existing_user && (!existing_user.isActive || existing_user.deletedAt)) {
+        return badRequest('Account is inactive or deleted')
+      }
 
       if (!existing_user) {
         // สร้าง user ใหม่
@@ -125,7 +133,9 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
       },
     })
 
-    if (!full_user) return badRequest('User not found')
+    if (!full_user || !full_user.isActive || full_user.deletedAt) {
+      return badRequest('User not found')
+    }
 
     // สร้าง JWT payload
     const roles = full_user.roles.map((ur) => ur.role.name)

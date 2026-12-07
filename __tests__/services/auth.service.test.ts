@@ -1,6 +1,8 @@
 import {
   LoginService,
+  RefreshTokenService,
   RegisterService,
+  ResetPasswordService,
   ResendEmailVerificationService,
 } from '@/modules/auth/service'
 import { AuthRepository } from '@/modules/auth/repository'
@@ -13,6 +15,7 @@ jest.mock('bcryptjs')
 jest.mock('@/lib/prisma', () => ({
   user: { findUnique: jest.fn(), create: jest.fn(), update: jest.fn() },
   refreshToken: { create: jest.fn() },
+  resetPasswordToken: { findUnique: jest.fn(), deleteMany: jest.fn(), create: jest.fn() },
   role: { findFirst: jest.fn() },
   loginAttempt: {
     findUnique: jest.fn(),
@@ -49,6 +52,8 @@ jest.mock('@/lib/jwt', () => ({
     accessToken: 'mock-access-token',
     refreshToken: 'mock-refresh-token',
   }),
+  verifyRefreshToken: jest.fn().mockResolvedValue('user-1'),
+  signAccessToken: jest.fn().mockResolvedValue('mock-refreshed-access-token'),
 }))
 jest.mock('@/lib/inngest', () => ({
   inngest: {
@@ -67,6 +72,56 @@ jest.mock('@/services/email.service', () => ({
 describe('AuthService', () => {
   beforeEach(() => {
     jest.clearAllMocks()
+  })
+
+  describe('deleted and inactive account guards', () => {
+    it.each([
+      ['inactive', false, null],
+      ['soft-deleted', true, new Date()],
+    ])('does not issue a refresh session to a %s user', async (_state, isActive, deletedAt) => {
+      const { AuthRepository } = await import('@/modules/auth/repository')
+      ;(AuthRepository.findRefreshToken as jest.Mock).mockResolvedValue({ id: 'session-1' })
+      ;(prisma.user.findUnique as jest.Mock).mockResolvedValue({
+        id: 'user-1',
+        email: 'user@example.com',
+        name: 'User',
+        tenantId: null,
+        isActive,
+        deletedAt,
+        roles: [],
+      })
+
+      await expect(RefreshTokenService('refresh-token')).rejects.toThrow(
+        'Account is inactive or deleted'
+      )
+    })
+
+    it.each([
+      ['inactive', false, null],
+      ['soft-deleted', true, new Date()],
+    ])('does not reset the password of a %s user', async (_state, isActive, deletedAt) => {
+      const { AuthRepository } = await import('@/modules/auth/repository')
+      ;(prisma.resetPasswordToken.findUnique as jest.Mock).mockResolvedValue({
+        email: 'user@example.com',
+        expiresAt: new Date(Date.now() + 60_000),
+      })
+      ;(AuthRepository.findUserByEmail as jest.Mock).mockResolvedValue({
+        id: 'user-1',
+        email: 'user@example.com',
+        isActive,
+        deletedAt,
+      })
+
+      await expect(
+        ResetPasswordService({
+          token: 'reset-token',
+          password: 'new-password',
+          confirmPassword: 'new-password',
+        } as any)
+      ).rejects.toThrow('Account is inactive or deleted')
+      expect(bcrypt.hash).not.toHaveBeenCalled()
+      expect(prisma.user.update).not.toHaveBeenCalled()
+    })
   })
 
   describe('LoginService', () => {

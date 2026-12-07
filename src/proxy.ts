@@ -149,9 +149,17 @@ export async function proxy(request: NextRequest) {
   }
 
   if (apiRoute) {
+    const authRateLimitedPrefixes = [
+      '/api/auth/',
+      '/api/v1/auth/',
+      '/api/invitations/',
+      '/api/v1/invitations/',
+    ]
     const rateLimitResponse = await applyRateLimit(
       request,
-      normalizedPathname.startsWith('/api/auth/') ? 'auth' : 'api',
+      authRateLimitedPrefixes.some((prefix) => normalizedPathname.startsWith(prefix))
+        ? 'auth'
+        : 'api',
       requestId
     )
     if (rateLimitResponse) return rateLimitResponse

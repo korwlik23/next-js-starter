@@ -38,7 +38,8 @@
       "server": "เกิดข้อผิดพลาด กรุณาลองใหม่อีกครั้ง",
       "network": "ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์ได้",
       "missingRefreshToken": "ไม่พบ refresh token",
-      "invalidRefreshToken": "refresh token ไม่ถูกต้องหรือหมดอายุ"
+      "invalidRefreshToken": "refresh token ไม่ถูกต้องหรือหมดอายุ",
+      "ssoFailed": "เข้าสู่ระบบผ่านผู้ให้บริการไม่สำเร็จ กรุณาลองใหม่"
     }
   },
   "validation": {
@@ -187,6 +188,18 @@
       "notificationUpdated": "อัปเดตสถานะสำเร็จ",
       "notificationUpdateError": "ไม่สามารถอัปเดตการแจ้งเตือนได้",
       "teamMembersLoadError": "ไม่สามารถโหลดข้อมูลสมาชิกทีมได้",
+      "invitationSent": "ส่งคำเชิญเรียบร้อยแล้ว",
+      "invitationAccepted": "คุณเข้าร่วมทีมแล้ว",
+      "invitationCancelled": "ยกเลิกคำเชิญแล้ว",
+      "inviteInvalid": "คำเชิญนี้ไม่ถูกต้องหรือไม่สามารถใช้งานได้แล้ว",
+      "inviteLoginRequired": "กรุณาเข้าสู่ระบบด้วยบัญชีที่ได้รับคำเชิญ",
+      "inviteEmailMismatch": "กรุณาเข้าสู่ระบบด้วยอีเมลที่ได้รับคำเชิญนี้",
+      "inviteAccountIneligible": "บัญชีนี้ไม่สามารถเข้าร่วมทีมได้",
+      "inviteNotFound": "ไม่พบคำเชิญที่รอดำเนินการ",
+      "accountPasswordNotSet": "กรุณาตั้งรหัสผ่านก่อนลบบัญชี",
+      "accountInvalidCredentials": "รหัสผ่านไม่ถูกต้อง",
+      "accountLastAdmin": "กรุณาโอนสิทธิ์ผู้ดูแลก่อนลบบัญชีนี้",
+      "accountDeleted": "ลบบัญชีแล้ว",
       "userCreated": "สร้างผู้ใช้งานสำเร็จ",
       "userUpdated": "อัปเดตผู้ใช้งานสำเร็จ",
       "userDeleted": "ลบผู้ใช้งานสำเร็จ",
@@ -233,7 +246,8 @@
       "featureUpdated": "อัปเดต Feature \"{key}\" แล้ว",
       "featureLoadError": "ไม่สามารถโหลด feature flags ได้",
       "featureUpdateError": "ไม่สามารถอัปเดต feature flag ได้",
-      "tenantCreateFailed": "ไม่สามารถสร้าง tenant ได้"
+      "tenantCreateFailed": "ไม่สามารถสร้าง tenant ได้",
+      "accountDeleteLocked": "กรอกรหัสผ่านผิดหลายครั้งเกินไป กรุณาลองใหม่ภายหลัง"
     }
   },
   "translationsAdmin": {
@@ -541,14 +555,16 @@
     "confirmNewPassword": "ยืนยันรหัสผ่านใหม่",
     "updatePassword": "อัปเดตรหัสผ่าน",
     "dangerZone": "โซนอันตราย",
-    "dangerDescription": "ลบบัญชีและข้อมูลที่เกี่ยวข้องทั้งหมดอย่างถาวร การกระทำนี้ไม่สามารถย้อนกลับได้",
+    "dangerDescription": "ปิดบัญชีและออกจากระบบทุกอุปกรณ์ คุณจะเข้าสู่ระบบด้วยบัญชีนี้ไม่ได้อีก",
     "deleteAccount": "ลบบัญชี",
     "accountDetails": "รายละเอียดบัญชี",
     "memberRole": "บทบาทสมาชิก",
     "userIdentifier": "รหัสผู้ใช้",
     "quickLinks": "ลิงก์ลัด",
     "billingPortal": "Billing Portal",
-    "manageTeam": "จัดการทีม"
+    "manageTeam": "จัดการทีม",
+    "deleteAccountConfirm": "บัญชีของคุณจะถูกปิดและออกจากระบบทุกอุปกรณ์ กรอกรหัสผ่านเพื่อยืนยัน",
+    "deleteAccountError": "ลบบัญชีไม่สำเร็จ กรุณาลองใหม่"
   },
   "userPage": {
     "title": "รายชื่อผู้ใช้",
@@ -602,7 +618,13 @@
     "recipientEmail": "อีเมลผู้รับ",
     "recipientEmailPlaceholder": "example@email.com",
     "inviteHint": "คำเชิญจะมีอายุ 7 วัน ผู้รับจะได้รับอีเมลพร้อมลิงก์เพื่อเข้าสู่ระบบและร่วมทีมโดยอัตโนมัติ",
-    "sendInvite": "ส่งคำเชิญ"
+    "sendInvite": "ส่งคำเชิญ",
+    "cancelConfirm": "ยกเลิกคำเชิญของ {email} หรือไม่ ลิงก์ในอีเมลจะใช้ไม่ได้อีก",
+    "cancelSuccess": "ยกเลิกคำเชิญแล้ว",
+    "cancelError": "ยกเลิกคำเชิญไม่สำเร็จ",
+    "removeConfirm": "นำ {name} ออกจากทีมหรือไม่ ผู้ใช้จะถูกออกจากระบบและเข้าถึงทีมไม่ได้ แต่บัญชียังอยู่",
+    "removeSuccess": "นำสมาชิกออกแล้ว",
+    "removeError": "นำสมาชิกออกไม่สำเร็จ"
   },
   "apiKeysPage": {
     "title": "API Keys",
@@ -1046,5 +1068,24 @@
     "status": "สถานะ",
     "createdAt": "วันที่สร้าง",
     "actions": "การดำเนินการ"
+  },
+  "invitePage": {
+    "title": "เข้าร่วมทีม {team}",
+    "description": "{email} ได้รับเชิญให้เข้าร่วมในบทบาท {role}",
+    "email": "อีเมล",
+    "name": "ชื่อ-นามสกุล",
+    "password": "รหัสผ่าน",
+    "passwordHint": "อย่างน้อย 8 ตัวอักษร",
+    "confirmPassword": "ยืนยันรหัสผ่าน",
+    "createAndJoin": "สร้างบัญชีและเข้าร่วมทีม",
+    "join": "เข้าร่วมทีม",
+    "signIn": "เข้าสู่ระบบเพื่อดำเนินการต่อ",
+    "switchAccount": "เข้าสู่ระบบด้วยบัญชีอื่น",
+    "invalidTitle": "ใช้คำเชิญนี้ไม่ได้",
+    "invalidDescription": "คำเชิญนี้ไม่ถูกต้อง หมดอายุ หรือถูกใช้ไปแล้ว กรุณาขอให้ทีมส่งคำเชิญใหม่",
+    "loadErrorTitle": "โหลดคำเชิญไม่สำเร็จ",
+    "networkError": "เกิดข้อผิดพลาด กรุณาตรวจสอบการเชื่อมต่อแล้วลองใหม่",
+    "retry": "ลองใหม่",
+    "backToLogin": "กลับไปหน้าเข้าสู่ระบบ"
   }
 }

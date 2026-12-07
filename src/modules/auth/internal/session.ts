@@ -80,6 +80,9 @@ export async function RefreshTokenService(
   if (!stored_token) throw new Error('Refresh token expired or revoked')
 
   const user_with_perms = await GetUserWithPermissions(user_id)
+  if (!user_with_perms || !user_with_perms.isActive || user_with_perms.deletedAt) {
+    throw new Error('Account is inactive or deleted')
+  }
   // access token ใบใหม่ต้องผูกกับ session เดิม ไม่งั้นการเพิกถอน session นั้นจะไม่มีผล
   const payload = { ...BuildTokenPayload(user_with_perms), sid: stored_token.id }
   const access_token = await signAccessToken(payload)
