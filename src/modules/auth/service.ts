@@ -23,7 +23,12 @@ export {
 
 export { BuildTokenPayload, GetUserWithPermissions } from './internal/principal'
 
-export { LoginService, LogoutService, RefreshTokenService } from './internal/session'
+export {
+  IssueSessionService,
+  LoginService,
+  LogoutService,
+  RefreshTokenService,
+} from './internal/session'
 
 export { RegisterService } from './internal/registration'
 

@@ -2,8 +2,8 @@ import { NextRequest, NextResponse } from 'next/server'
 import { logger } from '@/lib/logger'
 import { prisma } from '@/lib/prisma'
 import { ExchangeCodeForToken, GetOAuthUserInfo, IsProviderConfigured } from '@/lib/sso'
-import { signAuthTokens } from '@/lib/jwt'
 import { setAuthCookies } from '@/lib/auth'
+import { IssueSessionService } from '@/modules/auth/service'
 import { BuildAppRedirectUrl } from '@/lib/app-url'
 import { ClearOAuthStateCookie, GetOAuthStateCookieName, VerifyOAuthState } from '@/lib/oauth-state'
 
@@ -107,23 +107,9 @@ export async function GET(
     })
 
     // ─────────────────────────────────────────
-    // 4. สร้าง JWT Token & Set Cookies
+    // 4. Issue auth session and set cookies
     // ─────────────────────────────────────────
-    // Fetch user roles for token
-    const userRoles = await prisma.userRole.findMany({
-      where: { userId: user.id },
-      include: { role: true },
-    })
-    const roles = userRoles.map((ur) => ur.role.name)
-    // Merge direct permissions if needed, here we simplify for SSO auto-register:
-    const permissions: string[] = [] // Default empty directly, derived from roles later
-    const tokens = await signAuthTokens({
-      sub: user.id,
-      roles,
-      permissions,
-      name: user.name,
-      email: user.email,
-    })
+    const { tokens } = await IssueSessionService(user.id)
 
     // Redirect ส่งกลับไปที่หน้าหลักระบบพร้อม set cookies
     const response = NextResponse.redirect(`${appUrl}/dashboard?sso_success=1`)

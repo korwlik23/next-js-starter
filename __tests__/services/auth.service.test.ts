@@ -1,4 +1,5 @@
 import {
+  IssueSessionService,
   LoginService,
   RefreshTokenService,
   RegisterService,
@@ -8,6 +9,7 @@ import {
 import { AuthRepository } from '@/modules/auth/repository'
 import bcrypt from 'bcryptjs'
 import prisma from '@/lib/prisma'
+import { signAccessToken, signAuthTokens } from '@/lib/jwt'
 
 // Mock dependencies
 jest.mock('@/modules/auth/repository')
@@ -230,6 +232,66 @@ describe('AuthService', () => {
       const result = await LoginService({ email: 'test@example.com', password: 'correct-password' })
 
       expect(result).toMatchObject({ mfaRequired: true, challengeId: 'challenge-1' })
+      expect(prisma.refreshToken.create).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('IssueSessionService', () => {
+    it('stores a refresh session whose id is the access-token sid and preserves it on refresh', async () => {
+      const user = {
+        id: 'user-1',
+        email: 'test@example.com',
+        name: 'Test User',
+        tenantId: 'tenant-1',
+        isActive: true,
+        deletedAt: null,
+        roles: [
+          {
+            tenantId: 'tenant-1',
+            role: {
+              name: 'tenant-admin',
+              tenantId: 'tenant-1',
+              permissions: [{ permission: { name: 'tenant:read' } }],
+            },
+          },
+          {
+            tenantId: 'tenant-2',
+            role: {
+              name: 'other-tenant-admin',
+              tenantId: 'tenant-2',
+              permissions: [{ permission: { name: 'other:admin' } }],
+            },
+          },
+        ],
+      }
+      ;(prisma.user.findUnique as jest.Mock).mockResolvedValue(user)
+      ;(prisma.refreshToken.create as jest.Mock).mockResolvedValue({})
+
+      const issued = await IssueSessionService('user-1')
+      const storedSession = (prisma.refreshToken.create as jest.Mock).mock.calls[0][0].data
+      const signedPayload = jest.mocked(signAuthTokens).mock.calls[0][0]
+
+      expect(storedSession.id).toBe(signedPayload.sid)
+      expect(storedSession.id).toBe(issued.user.sid)
+      expect(storedSession.token).toBe(issued.tokens.refreshToken)
+      expect(issued.user.roles).toEqual(['tenant-admin'])
+      expect(issued.user.permissions).toEqual(['tenant:read'])
+      ;(AuthRepository.findRefreshToken as jest.Mock).mockResolvedValue({ id: storedSession.id })
+      const refreshed = await RefreshTokenService(issued.tokens.refreshToken)
+
+      expect(refreshed.user.sid).toBe(storedSession.id)
+      expect(jest.mocked(signAccessToken).mock.calls[0][0].sid).toBe(storedSession.id)
+    })
+
+    it.each([
+      ['missing', null],
+      ['inactive', { id: 'user-1', isActive: false, deletedAt: null, roles: [] }],
+      ['deleted', { id: 'user-1', isActive: true, deletedAt: new Date(), roles: [] }],
+    ])('refuses %s users without signing or storing a session', async (_state, user) => {
+      ;(prisma.user.findUnique as jest.Mock).mockResolvedValue(user)
+
+      await expect(IssueSessionService('user-1')).rejects.toThrow('Account is inactive or deleted')
+      expect(signAuthTokens).not.toHaveBeenCalled()
       expect(prisma.refreshToken.create).not.toHaveBeenCalled()
     })
   })

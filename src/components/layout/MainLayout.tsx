@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { Sidebar } from '@/components/layout/Sidebar'
 import { TopNav } from '@/components/layout/TopNav'
 import { ErrorBoundary } from '@/components/layout/ErrorBoundary'
+import { useSyncAuthUser } from '@/hooks/useSyncAuthUser'
 
 // ────────────────────────────────────────
 // Main Layout Client Wrapper
@@ -13,6 +14,7 @@ import { ErrorBoundary } from '@/components/layout/ErrorBoundary'
 
 export default function MainLayoutClient({ children }: { children: React.ReactNode }) {
   const [sidebarOpen, setSidebarOpen] = useState(false)
+  useSyncAuthUser()
 
   return (
     <div

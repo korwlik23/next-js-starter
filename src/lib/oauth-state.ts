@@ -47,5 +47,7 @@ export function ClearOAuthStateCookie(response: NextResponse, provider: string):
     secure: process.env.NODE_ENV === 'production',
     path: OAUTH_STATE_COOKIE_PATH,
     maxAge: 0,
+    // Next.js ทำ Max-Age=0 หล่นเมื่อรวม cookie นี้กับที่ตั้งผ่าน cookies() ในคำตอบเดียวกัน
+    expires: new Date(0),
   })
 }

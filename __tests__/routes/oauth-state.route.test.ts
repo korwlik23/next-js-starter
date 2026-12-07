@@ -47,6 +47,7 @@ jest.mock('@/lib/prisma', () => {
     user: { findUnique: jest.fn(), create: jest.fn(), update: jest.fn() },
     role: { findFirst: jest.fn() },
     userRole: { create: jest.fn(), findMany: jest.fn() },
+    refreshToken: { create: jest.fn() },
   }
 
   return { __esModule: true, default: prisma, prisma }
@@ -65,6 +66,15 @@ jest.mock('@/lib/jwt', () => ({
 jest.mock('@/lib/audit', () => ({ CreateAuditLog: jest.fn() }))
 jest.mock('@/lib/auth', () => ({ setAuthCookies: jest.fn() }))
 jest.mock('@/lib/ulid', () => ({ GenerateId: jest.fn().mockReturnValue('generated-id') }))
+jest.mock('@/lib/inngest', () => ({ inngest: { send: jest.fn().mockResolvedValue(undefined) } }))
+jest.mock('@/services/email.service', () => ({
+  EmailService: {
+    SendEmailVerificationEmail: jest.fn().mockResolvedValue(undefined),
+    SendPasswordResetEmail: jest.fn().mockResolvedValue(undefined),
+    SendTeamInviteEmail: jest.fn().mockResolvedValue(undefined),
+    SendWelcomeEmail: jest.fn().mockResolvedValue(undefined),
+  },
+}))
 
 const db = prisma as any
 const exchangeMock = jest.mocked(ExchangeCodeForToken)
@@ -108,6 +118,52 @@ function makeRequest({
       get: (name: string) => (cookies[name] ? { name, value: cookies[name] } : undefined),
     },
   } as any
+}
+
+function sessionUser(isActive = true) {
+  return {
+    id: 'user-1',
+    name: 'Person',
+    email: 'person@example.com',
+    tenantId: 'tenant-1',
+    isActive,
+    deletedAt: null,
+    roles: [
+      {
+        tenantId: 'tenant-1',
+        role: {
+          name: 'tenant-admin',
+          tenantId: 'tenant-1',
+          permissions: [{ permission: { name: 'tenant:read' } }],
+        },
+      },
+      {
+        tenantId: 'tenant-2',
+        role: {
+          name: 'other-tenant-admin',
+          tenantId: 'tenant-2',
+          permissions: [{ permission: { name: 'other:admin' } }],
+        },
+      },
+    ],
+  }
+}
+
+function configureSuccessfulCallback(callbackKind: 'current' | 'legacy') {
+  const user = sessionUser()
+
+  if (callbackKind === 'current') {
+    db.account.findUnique.mockResolvedValue({
+      id: 'account-1',
+      userId: 'user-1',
+      user: { id: 'user-1', isActive: true, deletedAt: null, roles: [] },
+    })
+    db.account.update.mockResolvedValue({})
+    db.user.findUnique.mockResolvedValue(user)
+  } else {
+    db.user.findUnique.mockResolvedValue(user)
+    db.account.upsert.mockResolvedValue({})
+  }
 }
 
 function allDatabaseMocks(): jest.Mock[] {
@@ -169,7 +225,12 @@ describe.each(callbacks)('%s OAuth state validation', (_name, callback, callback
       accessToken: 'access-token',
       refreshToken: 'refresh-token',
     } as any)
+    jest.mocked(signAuthTokens).mockImplementation(async (payload: any) => ({
+      accessToken: `access.${Buffer.from(JSON.stringify(payload)).toString('base64url')}`,
+      refreshToken: 'refresh-token',
+    }))
     jest.mocked(setAuthCookies).mockResolvedValue(undefined)
+    db.refreshToken.create.mockResolvedValue({})
   })
 
   it.each(stateFailureCases)(
@@ -275,7 +336,7 @@ describe.each(callbacks)('%s OAuth state validation', (_name, callback, callback
     expectStateCookieCleared(response, 'google')
   })
 
-  it('accepts a matching state and consumes the cookie on success', async () => {
+  it('refuses an inactive user when the session is issued', async () => {
     if (callbackKind === 'current') {
       db.account.findUnique.mockResolvedValue({
         id: 'account-1',
@@ -283,27 +344,41 @@ describe.each(callbacks)('%s OAuth state validation', (_name, callback, callback
         user: { id: 'user-1', isActive: true, deletedAt: null, roles: [] },
       })
       db.account.update.mockResolvedValue({})
-      db.user.findUnique.mockResolvedValue({
-        id: 'user-1',
-        name: 'Person',
-        email: 'person@example.com',
-        tenantId: null,
-        isActive: true,
-        deletedAt: null,
-        roles: [],
-      })
+      db.user.findUnique.mockResolvedValue(sessionUser(false))
     } else {
-      db.user.findUnique.mockResolvedValue({
-        id: 'user-1',
-        name: 'Person',
-        email: 'person@example.com',
-        avatar: 'https://images.example/person.png',
-        isActive: true,
-        deletedAt: null,
-      })
+      db.user.findUnique
+        .mockResolvedValueOnce(sessionUser())
+        .mockResolvedValueOnce(sessionUser(false))
       db.account.upsert.mockResolvedValue({})
-      db.userRole.findMany.mockResolvedValue([])
     }
+
+    const response = await callback(makeRequest({ callbackKind }), {
+      params: Promise.resolve({ provider: 'google' }),
+    } as any)
+
+    expect(response.status).toBe(307)
+    expect(response.headers.get('location')).toBe('https://app.example/login?error=sso_failed')
+    expect(db.refreshToken.create).not.toHaveBeenCalled()
+    expect(setAuthCookies).not.toHaveBeenCalled()
+    expectStateCookieCleared(response, 'google')
+  })
+
+  it('does not set auth cookies when refresh-session storage fails', async () => {
+    configureSuccessfulCallback(callbackKind)
+    db.refreshToken.create.mockRejectedValue(new Error('session storage failed'))
+
+    const response = await callback(makeRequest({ callbackKind }), {
+      params: Promise.resolve({ provider: 'google' }),
+    } as any)
+
+    expect(response.status).toBe(307)
+    expect(response.headers.get('location')).toBe('https://app.example/login?error=sso_failed')
+    expect(setAuthCookies).not.toHaveBeenCalled()
+    expectStateCookieCleared(response, 'google')
+  })
+
+  it('accepts a matching state and consumes the cookie on success', async () => {
+    configureSuccessfulCallback(callbackKind)
 
     const response = await callback(makeRequest({ callbackKind }), {
       params: Promise.resolve({ provider: 'google' }),
@@ -316,6 +391,18 @@ describe.each(callbacks)('%s OAuth state validation', (_name, callback, callback
       'authorization-code',
       expect.stringContaining('/api/auth/google')
     )
+
+    expect(db.refreshToken.create).toHaveBeenCalledTimes(1)
+    const storedSession = db.refreshToken.create.mock.calls[0][0].data
+    const [accessCookie, refreshCookie] = jest.mocked(setAuthCookies).mock.calls[0]
+    const accessPayload = JSON.parse(
+      Buffer.from(accessCookie.split('.')[1], 'base64url').toString()
+    )
+
+    expect(storedSession.id).toBe(accessPayload.sid)
+    expect(storedSession.token).toBe(refreshCookie)
+    expect(accessPayload.roles).toEqual(['tenant-admin'])
+    expect(accessPayload.permissions).toEqual(['tenant:read'])
     expectStateCookieCleared(response, 'google')
   })
 })

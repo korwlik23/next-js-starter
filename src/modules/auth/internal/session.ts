@@ -17,6 +17,22 @@ import {
 import { normalizeEmail } from './tokens'
 import type { LoginContext, LoginServiceResult } from './types'
 
+/** ออก access/refresh token และบันทึก refresh-token record ของ session */
+export async function IssueSessionService(userId: string) {
+  const session_user = await GetUserWithPermissions(userId)
+  if (!session_user || session_user.isActive === false || session_user.deletedAt) {
+    throw new Error('Account is inactive or deleted')
+  }
+
+  const sessionId = createSessionId()
+  const payload = { ...BuildTokenPayload(session_user), sid: sessionId }
+  const tokens = await signAuthTokens(payload)
+
+  await issueRefreshToken(userId, tokens.refreshToken, sessionId)
+
+  return { tokens, user: payload }
+}
+
 /**
  * ล็อกอินด้วยอีเมลและรหัสผ่าน
  *
@@ -53,16 +69,11 @@ export async function LoginService(
     return createMfaChallenge(user.id, context)
   }
 
-  const user_with_perms = await GetUserWithPermissions(user.id)
-  const sessionId = createSessionId()
-  const payload = { ...BuildTokenPayload(user_with_perms), sid: sessionId }
-  const tokens = await signAuthTokens(payload)
-
-  await issueRefreshToken(user.id, tokens.refreshToken, sessionId)
+  const issuedSession = await IssueSessionService(user.id)
 
   await clearLoginFailures(email, context.ipAddress)
   logger.info(`User logged in: ${user.email}`)
-  return { tokens, user: payload }
+  return issuedSession
 }
 
 /**

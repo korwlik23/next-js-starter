@@ -5,8 +5,8 @@ import { BuildAppRedirectUrl } from '@/lib/app-url'
 import { ClearOAuthStateCookie, GetOAuthStateCookieName, VerifyOAuthState } from '@/lib/oauth-state'
 import prisma from '@/lib/prisma'
 import { GenerateId } from '@/lib/ulid'
-import { signAccessToken, signRefreshToken } from '@/lib/jwt'
-import { authConfig } from '@/config'
+import { setAuthCookies } from '@/lib/auth'
+import { IssueSessionService } from '@/modules/auth/service'
 import { CreateAuditLog } from '@/lib/audit'
 
 // ────────────────────────────────────────
@@ -137,73 +137,23 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
       })
     }
 
-    // 4. โหลด user + roles + permissions สำหรับ JWT
-    const full_user = await prisma.user.findUnique({
-      where: { id: user_id },
-      include: {
-        roles: {
-          include: {
-            role: {
-              include: { permissions: { include: { permission: true } } },
-            },
-          },
-        },
-      },
-    })
-
-    if (!full_user || !full_user.isActive || full_user.deletedAt) {
-      return failureRedirect()
-    }
-
-    // สร้าง JWT payload
-    const roles = full_user.roles.map((ur) => ur.role.name)
-    const permissions = [
-      ...new Set(
-        full_user.roles.flatMap((ur) => ur.role.permissions.map((rp) => rp.permission.name))
-      ),
-    ]
-
-    const payload = {
-      sub: full_user.id,
-      email: full_user.email,
-      name: full_user.name,
-      roles,
-      permissions,
-      tenantId: full_user.tenantId,
-    }
-
-    // 5. สร้าง JWT tokens
-    const access_token = await signAccessToken(payload)
-    const refresh_token = await signRefreshToken(full_user.id)
+    // 4. ออก token และบันทึก refresh-token session
+    const { tokens, user } = await IssueSessionService(user_id)
 
     // บันทึก Audit Log
     await CreateAuditLog({
       action: 'USER_SSO_LOGIN',
-      userId: full_user.id,
+      userId: user.sub,
       entity: 'User',
-      entityId: full_user.id,
+      entityId: user.sub,
       metadata: { provider },
     })
 
-    // 6. Redirect ไป dashboard พร้อม set cookies
+    // 5. Redirect ไป dashboard พร้อม set cookies
     const redirect_url = new URL('/dashboard', process.env.NEXT_PUBLIC_APP_URL)
     const response = NextResponse.redirect(redirect_url)
 
-    response.cookies.set(authConfig.cookieName.accessToken, access_token, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: 'lax',
-      path: '/',
-      maxAge: 15 * 60, // 15 นาที
-    })
-
-    response.cookies.set(authConfig.cookieName.refreshToken, refresh_token, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: 'lax',
-      path: '/',
-      maxAge: 7 * 24 * 60 * 60, // 7 วัน
-    })
+    await setAuthCookies(tokens.accessToken, tokens.refreshToken)
 
     ClearOAuthStateCookie(response, provider)
     return response

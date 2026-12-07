@@ -25,6 +25,7 @@ jest.mock('@/lib/jwt', () => ({
   signRefreshToken: jest.fn().mockResolvedValue('refresh-token'),
 }))
 jest.mock('@/lib/audit', () => ({ CreateAuditLog: jest.fn().mockResolvedValue(undefined) }))
+jest.mock('@/modules/auth/service', () => ({ IssueSessionService: jest.fn() }))
 jest.mock('@/lib/ulid', () => ({ GenerateId: jest.fn().mockReturnValue('generated-id') }))
 jest.mock('next/server', () => ({
   NextResponse: {
