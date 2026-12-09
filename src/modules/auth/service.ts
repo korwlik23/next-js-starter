@@ -37,6 +37,8 @@ export { ForgotPasswordService, ResetPasswordService } from './internal/password
 
 export { AccountDeletionError, DeleteAccountService } from './internal/account-deletion'
 
+export { LinkOAuthAccountService } from './internal/oauth-link'
+
 export type { LoginContext, LoginServiceResult } from './internal/types'
 
 // Backward-compatible aliases used by route handlers.

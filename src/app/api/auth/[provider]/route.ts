@@ -3,7 +3,7 @@ import { logger } from '@/lib/logger'
 import { prisma } from '@/lib/prisma'
 import { ExchangeCodeForToken, GetOAuthUserInfo, IsProviderConfigured } from '@/lib/sso'
 import { setAuthCookies } from '@/lib/auth'
-import { IssueSessionOrMfaChallengeService } from '@/modules/auth/service'
+import { IssueSessionOrMfaChallengeService, LinkOAuthAccountService } from '@/modules/auth/service'
 import { BuildAppRedirectUrl } from '@/lib/app-url'
 import { ClearOAuthStateCookie, GetOAuthStateCookieName, VerifyOAuthState } from '@/lib/oauth-state'
 import { SetMfaChallengeCookie } from '@/lib/mfa-challenge-cookie'
@@ -74,6 +74,23 @@ export async function GET(
       return OAuthFailureRedirect(request, provider)
     }
 
+    const isExistingUser = Boolean(user)
+    const linkedAccount = user
+      ? await prisma.account.findUnique({
+          where: {
+            provider_providerAccountId: {
+              provider,
+              providerAccountId: userProfile.provider_id,
+            },
+          },
+          select: { id: true, userId: true },
+        })
+      : null
+
+    if (linkedAccount && linkedAccount.userId !== user?.id) {
+      return OAuthFailureRedirect(request, provider)
+    }
+
     if (!user) {
       const { ulid } = await import('ulid')
       user = await prisma.user.create({
@@ -98,18 +115,28 @@ export async function GET(
     // ─────────────────────────────────────────
     // 3. ผูก Account หรืออัปเดตข้อมูลของ SSO Provider
     // ─────────────────────────────────────────
-    await prisma.account.upsert({
-      where: {
-        provider_providerAccountId: { provider, providerAccountId: userProfile.provider_id },
-      },
-      create: {
-        id: (await import('ulid')).ulid(),
-        userId: user.id,
-        provider,
-        providerAccountId: userProfile.provider_id,
-      },
-      update: {},
-    })
+    if (isExistingUser) {
+      if (!linkedAccount) {
+        await LinkOAuthAccountService({
+          userId: user.id,
+          provider,
+          providerAccountId: userProfile.provider_id,
+        })
+      }
+    } else {
+      await prisma.account.upsert({
+        where: {
+          provider_providerAccountId: { provider, providerAccountId: userProfile.provider_id },
+        },
+        create: {
+          id: (await import('ulid')).ulid(),
+          userId: user.id,
+          provider,
+          providerAccountId: userProfile.provider_id,
+        },
+        update: {},
+      })
+    }
 
     // ─────────────────────────────────────────
     // 4. Issue auth session and set cookies

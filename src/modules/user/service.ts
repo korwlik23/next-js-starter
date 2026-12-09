@@ -117,10 +117,18 @@ export async function updateUserService(
   const assignableRoleIds = roleIds ? await getAssignableRoleIds(roleIds, tenantId) : null
 
   return prisma.$transaction(async (tx) => {
+    // การยืนยันผูกกับอีเมลเดิม ถ้าปล่อยติดไปกับอีเมลใหม่ จะอ้างเป็นเจ้าของอีเมลคนอื่นได้
+    const current = userData.email
+      ? await tx.user.findUnique({ where: { id }, select: { email: true } })
+      : null
+    const emailChanged =
+      !!current && current.email.toLowerCase() !== userData.email?.trim().toLowerCase()
+
     await tx.user.update({
       where: { id, deletedAt: null },
-      data: userData,
+      data: emailChanged ? { ...userData, emailVerifiedAt: null } : userData,
     })
+    if (emailChanged) await tx.emailVerificationToken.deleteMany({ where: { userId: id } })
 
     if (assignableRoleIds) {
       await tx.userRole.deleteMany({

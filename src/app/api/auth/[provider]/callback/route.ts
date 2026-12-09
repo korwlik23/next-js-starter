@@ -6,7 +6,7 @@ import { ClearOAuthStateCookie, GetOAuthStateCookieName, VerifyOAuthState } from
 import prisma from '@/lib/prisma'
 import { GenerateId } from '@/lib/ulid'
 import { setAuthCookies } from '@/lib/auth'
-import { IssueSessionOrMfaChallengeService } from '@/modules/auth/service'
+import { IssueSessionOrMfaChallengeService, LinkOAuthAccountService } from '@/modules/auth/service'
 import { CreateAuditLog } from '@/lib/audit'
 import { SetMfaChallengeCookie } from '@/lib/mfa-challenge-cookie'
 import { describeError } from '@/utils/describe-error'
@@ -104,6 +104,7 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
         return failureRedirect()
       }
 
+      const isExistingUser = Boolean(existing_user)
       if (!existing_user) {
         // สร้าง user ใหม่
         existing_user = await prisma.user.create({
@@ -132,15 +133,24 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
       user_id = existing_user.id
 
       // ผูก account กับ user
-      await prisma.account.create({
-        data: {
-          id: GenerateId(),
+      if (isExistingUser) {
+        await LinkOAuthAccountService({
           userId: user_id,
           provider,
           providerAccountId: user_info.provider_id,
-          access_token: token_data.access_token,
-        },
-      })
+          accessToken: token_data.access_token,
+        })
+      } else {
+        await prisma.account.create({
+          data: {
+            id: GenerateId(),
+            userId: user_id,
+            provider,
+            providerAccountId: user_info.provider_id,
+            access_token: token_data.access_token,
+          },
+        })
+      }
     }
 
     // 4. ส่งผู้ใช้ไปยืนยัน MFA หรือออก session

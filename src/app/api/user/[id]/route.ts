@@ -7,6 +7,8 @@ import {
   deleteUserService,
   updatePasswordService,
 } from '@/modules/user/service'
+import { ResendEmailVerificationService } from '@/modules/auth/service'
+import { describeError } from '@/utils/describe-error'
 import { updatePasswordSchema, updateUserSchema } from '@/modules/user/schema'
 import {
   successResponse,
@@ -110,6 +112,16 @@ export async function PATCH(req: NextRequest, { params }: Params) {
       return notFound(translate(locale, 'api.messages.userNotFound'), ERROR_CODES.USER_NOT_FOUND)
 
     const updated = await updateUserService(id, parsed.data, authUser.tenantId ?? null)
+
+    if (updated.email.toLowerCase() !== user.email.toLowerCase()) {
+      // บันทึกอีเมลใหม่สำเร็จแล้ว ถ้าส่งจดหมายไม่ได้ ผู้ใช้กดส่งซ้ำจากหน้า Settings ได้
+      await ResendEmailVerificationService(id).catch((error) =>
+        logger.error('Verification email after email change failed', {
+          userId: id,
+          error: describeError(error),
+        })
+      )
+    }
 
     const { ipAddress, userAgent } = getRequestMetadata(req)
     AuditService.record({

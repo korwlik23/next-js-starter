@@ -51,16 +51,19 @@ export async function VerifyEmailService(token: string) {
 
   const verifiedAt = new Date()
 
-  await prisma.$transaction([
-    prisma.user.update({
-      where: { id: verificationToken.userId },
+  await prisma.$transaction(async (tx) => {
+    // ลิงก์ที่ส่งไปอีเมลเก่าต้องใช้ยืนยันอีเมลใหม่ไม่ได้
+    const verified = await tx.user.updateMany({
+      where: { id: verificationToken.userId, email: verificationToken.email },
       data: { emailVerifiedAt: verifiedAt },
-    }),
-    prisma.emailVerificationToken.update({
+    })
+    if (verified.count !== 1) throw new Error('AUTH_EMAIL_VERIFICATION_INVALID')
+
+    await tx.emailVerificationToken.update({
       where: { id: verificationToken.id },
       data: { consumedAt: verifiedAt },
-    }),
-  ])
+    })
+  })
 
   return { success: true, email: verificationToken.email }
 }

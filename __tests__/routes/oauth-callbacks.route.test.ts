@@ -29,7 +29,10 @@ jest.mock('@/lib/sso', () => ({
   GetOAuthUserInfo: jest.fn(),
   IsProviderConfigured: jest.fn().mockReturnValue(true),
 }))
-jest.mock('@/modules/auth/service', () => ({ IssueSessionOrMfaChallengeService: jest.fn() }))
+jest.mock('@/modules/auth/service', () => ({
+  IssueSessionOrMfaChallengeService: jest.fn(),
+  LinkOAuthAccountService: jest.fn(),
+}))
 jest.mock('@/lib/ulid', () => ({ GenerateId: jest.fn().mockReturnValue('generated-id') }))
 jest.mock('ulid', () => ({ ulid: jest.fn().mockReturnValue('generated-id') }))
 jest.mock('@/lib/logger', () => ({
@@ -50,6 +53,7 @@ const profileMock = jest.mocked(GetOAuthUserInfo)
 const configuredMock = jest.mocked(IsProviderConfigured)
 const exchangeMock = jest.mocked(ExchangeCodeForToken)
 const sessionMock = jest.mocked((authService as any).IssueSessionOrMfaChallengeService)
+const linkMock = jest.mocked((authService as any).LinkOAuthAccountService)
 const authCookiesMock = jest.mocked(setAuthCookies)
 const auditMock = jest.mocked(CreateAuditLog)
 const STATE = 'a'.repeat(64)
@@ -125,6 +129,7 @@ describe('OAuth callback routes', () => {
       avatar: 'avatar.png',
     })
     sessionMock.mockResolvedValue(sessionResult)
+    linkMock.mockResolvedValue(undefined)
     db.account.findUnique.mockResolvedValue(null)
     db.account.update.mockResolvedValue(undefined)
     db.account.create.mockResolvedValue(undefined)
@@ -162,6 +167,8 @@ describe('OAuth callback routes', () => {
       })
     )
     expect(db.user.findUnique).not.toHaveBeenCalled()
+    expect(linkMock).not.toHaveBeenCalled()
+    expect(db.user.update).not.toHaveBeenCalled()
     expect(sessionMock).toHaveBeenCalledWith('user-1', expect.any(Object))
     expect(authCookiesMock).toHaveBeenCalledWith('access-token', 'refresh-token')
     expect(auditMock).toHaveBeenCalledWith(
@@ -201,16 +208,52 @@ describe('OAuth callback routes', () => {
         emailVerifiedAt: expect.any(Date),
       }),
     })
+    expect(linkMock).not.toHaveBeenCalled()
   })
 
-  it('does not change emailVerifiedAt on an existing email-matched user', async () => {
+  it('links an existing email-matched user through the account-link service', async () => {
     db.user.findUnique.mockResolvedValue(linkedUser)
 
     await CallbackGET(request(), { params: Promise.resolve({ provider: 'google' }) } as any)
 
     expect(db.user.create).not.toHaveBeenCalled()
     expect(db.user.update).not.toHaveBeenCalled()
-    expect(db.account.create).toHaveBeenCalled()
+    expect(linkMock).toHaveBeenCalledWith({
+      userId: 'user-1',
+      provider: 'google',
+      providerAccountId: 'provider-user-1',
+      accessToken: 'provider-token',
+    })
+    expect(db.account.create).not.toHaveBeenCalled()
+  })
+
+  it('secures an existing user before issuing the callback session', async () => {
+    db.user.findUnique.mockResolvedValue(linkedUser)
+    const events: string[] = []
+    linkMock.mockImplementation(async () => {
+      events.push('link')
+    })
+    sessionMock.mockImplementation(async () => {
+      events.push('session')
+      return sessionResult
+    })
+
+    await CallbackGET(request(), { params: Promise.resolve({ provider: 'google' }) } as any)
+
+    expect(events).toEqual(['link', 'session'])
+  })
+
+  it('redirects to failure without issuing cookies or a session when linking fails', async () => {
+    db.user.findUnique.mockResolvedValue(linkedUser)
+    linkMock.mockRejectedValue(new Error('link transaction failed'))
+
+    const response = await CallbackGET(request(), {
+      params: Promise.resolve({ provider: 'google' }),
+    } as any)
+
+    expect(response.headers.get('location')).toBe('https://app.example/login?error=sso_failed')
+    expect(sessionMock).not.toHaveBeenCalled()
+    expect(authCookiesMock).not.toHaveBeenCalled()
   })
 
   it('does not issue auth cookies and sets an expiring challenge cookie when MFA is enabled', async () => {
@@ -322,7 +365,7 @@ describe('OAuth callback routes', () => {
     expect(JSON.stringify(jest.mocked(logger.info).mock.calls)).not.toContain('user@example.com')
   })
 
-  it('does not alter the verification timestamp on an existing legacy user', async () => {
+  it('links an existing legacy user through the account-link service', async () => {
     db.user.findUnique.mockResolvedValue(linkedUser)
 
     await LegacyCallbackGET(request('google', true), {
@@ -331,8 +374,73 @@ describe('OAuth callback routes', () => {
 
     expect(db.user.create).not.toHaveBeenCalled()
     expect(db.user.update).not.toHaveBeenCalled()
+    expect(linkMock).toHaveBeenCalledWith({
+      userId: 'user-1',
+      provider: 'google',
+      providerAccountId: 'provider-user-1',
+    })
     expect(auditMock).toHaveBeenCalledWith(
       expect.objectContaining({ action: 'USER_SSO_LOGIN', metadata: { provider: 'google' } })
     )
+  })
+
+  it('secures an existing legacy user before issuing a session', async () => {
+    db.user.findUnique.mockResolvedValue(linkedUser)
+    const events: string[] = []
+    linkMock.mockImplementation(async () => {
+      events.push('link')
+    })
+    sessionMock.mockImplementation(async () => {
+      events.push('session')
+      return sessionResult
+    })
+
+    await LegacyCallbackGET(request('google', true), {
+      params: Promise.resolve({ provider: 'google' }),
+    } as any)
+
+    expect(events).toEqual(['link', 'session'])
+  })
+
+  it('redirects to failure without cookies when legacy account linking fails', async () => {
+    db.user.findUnique.mockResolvedValue(linkedUser)
+    linkMock.mockRejectedValue(new Error('link transaction failed'))
+
+    const response = await LegacyCallbackGET(request('google', true), {
+      params: Promise.resolve({ provider: 'google' }),
+    } as any)
+
+    expect(response.headers.get('location')).toBe('https://app.example/login?error=sso_failed')
+    expect(sessionMock).not.toHaveBeenCalled()
+    expect(authCookiesMock).not.toHaveBeenCalled()
+  })
+
+  it('refuses a legacy provider account linked to a different email-matched user', async () => {
+    db.user.findUnique.mockResolvedValue(linkedUser)
+    db.account.findUnique.mockResolvedValue({ id: 'account-1', userId: 'different-user' })
+
+    const response = await LegacyCallbackGET(request('google', true), {
+      params: Promise.resolve({ provider: 'google' }),
+    } as any)
+
+    expect(response.headers.get('location')).toBe('https://app.example/login?error=sso_failed')
+    expect(linkMock).not.toHaveBeenCalled()
+    expect(sessionMock).not.toHaveBeenCalled()
+    expect(authCookiesMock).not.toHaveBeenCalled()
+    expect(db.account.upsert).not.toHaveBeenCalled()
+  })
+
+  it('does not relink or change the password for an already linked legacy account', async () => {
+    db.user.findUnique.mockResolvedValue(linkedUser)
+    db.account.findUnique.mockResolvedValue({ id: 'account-1', userId: 'user-1' })
+
+    await LegacyCallbackGET(request('google', true), {
+      params: Promise.resolve({ provider: 'google' }),
+    } as any)
+
+    expect(linkMock).not.toHaveBeenCalled()
+    expect(db.user.update).not.toHaveBeenCalled()
+    expect(db.account.upsert).not.toHaveBeenCalled()
+    expect(sessionMock).toHaveBeenCalledWith('user-1', expect.any(Object))
   })
 })

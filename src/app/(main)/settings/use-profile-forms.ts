@@ -82,10 +82,11 @@ export function useProfileForms({ user, setUser, setAuthDetails, messages }: Opt
         toast.error(result.error)
         return
       }
-      setUser({ ...user, name: data.name, email: data.email })
-      setAuthDetails((current) =>
-        current ? { ...current, name: data.name, email: data.email } : current
-      )
+      // เซิร์ฟเวอร์ล้างสถานะยืนยันเมื่ออีเมลเปลี่ยน
+      const emailChanged = data.email.toLowerCase() !== user.email.toLowerCase()
+      const changes = { ...data, ...(emailChanged ? { emailVerifiedAt: null } : {}) }
+      setUser({ ...user, ...changes })
+      setAuthDetails((current) => (current ? { ...current, ...changes } : current))
       toast.success(messages.profileSaveSuccess)
     } catch {
       toast.error(messages.profileSaveError)
