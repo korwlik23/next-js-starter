@@ -16,8 +16,13 @@ import { useProfileForms } from './use-profile-forms'
 // ตอนนี้เหลือหน้าที่ประกอบ hook แล้วเรนเดอร์
 
 export default function SettingsPage() {
+  // React Compiler จำผล register() ไว้ หลัง reset() ช่องกรอกจึงไม่ถูกผูกกับฟอร์มใหม่
+  // และค่าที่ผู้ใช้พิมพ์จะไม่ถูกส่ง
+  'use no memo'
+
   const t = useTranslations('settingsPage')
   const tCommon = useTranslations('common')
+  const tAuth = useTranslations('auth')
   const [mounted, setMounted] = useState(false)
   const user = useAuthStore((s) => s.user)
   const setUser = useAuthStore((s) => s.setUser)
@@ -319,8 +324,8 @@ export default function SettingsPage() {
                   <div className="max-w-sm space-y-3">
                     <Input
                       id="mfa-disable-code"
-                      label="Current code"
-                      inputMode="numeric"
+                      label={tAuth('mfa.codeLabel')}
+                      placeholder={tAuth('mfa.codePlaceholder')}
                       autoComplete="one-time-code"
                       value={mfaDisableCode}
                       onChange={(event) => setMfaDisableCode(event.target.value)}

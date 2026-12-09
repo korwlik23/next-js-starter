@@ -42,23 +42,29 @@ export async function createMfaChallenge(userId: string, context: LoginContext =
  * เริ่มตั้งค่า TOTP — เก็บ secret แบบเข้ารหัสและยังไม่เปิดใช้จนกว่าจะยืนยัน
  */
 export async function StartMfaSetupService(userId: string, email: string) {
+  const existingSetting = await prisma.userMfaSetting.findUnique({ where: { userId } })
+  if (existingSetting?.enabled) throw new Error('MFA_ALREADY_ENABLED')
+
   const secret = generateTotpSecret()
   const encrypted = encryptSecret(secret)
 
-  await prisma.userMfaSetting.upsert({
-    where: { userId },
-    create: {
-      id: GenerateId(),
-      userId,
-      secretEncrypted: encrypted,
-      enabled: false,
-    },
-    update: {
-      secretEncrypted: encrypted,
-      enabled: false,
-      confirmedAt: null,
-    },
-  })
+  if (existingSetting) {
+    await updateDisabledMfaSetup(userId, encrypted)
+  } else {
+    try {
+      await prisma.userMfaSetting.create({
+        data: {
+          id: GenerateId(),
+          userId,
+          secretEncrypted: encrypted,
+          enabled: false,
+        },
+      })
+    } catch (error) {
+      if (!isUniqueConstraintError(error)) throw error
+      await updateDisabledMfaSetup(userId, encrypted)
+    }
+  }
 
   return {
     secret,
@@ -70,12 +76,30 @@ export async function StartMfaSetupService(userId: string, email: string) {
   }
 }
 
+async function updateDisabledMfaSetup(userId: string, secretEncrypted: string) {
+  const update = await prisma.userMfaSetting.updateMany({
+    where: { userId, enabled: false },
+    data: { secretEncrypted, enabled: false, confirmedAt: null },
+  })
+
+  if (update.count === 1) return
+
+  const currentSetting = await prisma.userMfaSetting.findUnique({ where: { userId } })
+  if (currentSetting?.enabled) throw new Error('MFA_ALREADY_ENABLED')
+  throw new Error('MFA_SETUP_CONFLICT')
+}
+
+function isUniqueConstraintError(error: unknown): boolean {
+  return typeof error === 'object' && error !== null && 'code' in error && error.code === 'P2002'
+}
+
 /**
  * ยืนยันการตั้งค่า TOTP แล้วออกชุด recovery code ใหม่
  */
 export async function ConfirmMfaSetupService(userId: string, code: string) {
   const setting = await prisma.userMfaSetting.findUnique({ where: { userId } })
   if (!setting) throw new Error('MFA_SETUP_NOT_STARTED')
+  if (setting.enabled) throw new Error('MFA_ALREADY_ENABLED')
 
   const secret = decryptSecret(setting.secretEncrypted)
   if (!verifyTotpCode(secret, code)) {
@@ -85,23 +109,26 @@ export async function ConfirmMfaSetupService(userId: string, code: string) {
   const recoveryCodes = generateRecoveryCodes()
   const now = new Date()
 
-  await prisma.$transaction([
-    prisma.userMfaSetting.update({
-      where: { userId },
-      data: {
-        enabled: true,
-        confirmedAt: now,
-      },
-    }),
-    prisma.mfaRecoveryCode.deleteMany({ where: { userId } }),
-    prisma.mfaRecoveryCode.createMany({
+  await prisma.$transaction(async (transaction) => {
+    const update = await transaction.userMfaSetting.updateMany({
+      where: { userId, enabled: false, secretEncrypted: setting.secretEncrypted },
+      data: { enabled: true, confirmedAt: now },
+    })
+
+    if (update.count !== 1) {
+      const currentSetting = await transaction.userMfaSetting.findUnique({ where: { userId } })
+      throw new Error(currentSetting?.enabled ? 'MFA_ALREADY_ENABLED' : 'MFA_SETUP_CHANGED')
+    }
+
+    await transaction.mfaRecoveryCode.deleteMany({ where: { userId } })
+    await transaction.mfaRecoveryCode.createMany({
       data: recoveryCodes.map((recoveryCode) => ({
         id: GenerateId(),
         userId,
         codeHash: hashRecoveryCode(recoveryCode),
       })),
-    }),
-  ])
+    })
+  })
 
   return { enabled: true, recoveryCodes }
 }
@@ -114,39 +141,46 @@ export async function DisableMfaService(userId: string, code: string) {
   if (!setting?.enabled) throw new Error('MFA_NOT_ENABLED')
 
   const secret = decryptSecret(setting.secretEncrypted)
-  if (!verifyTotpCode(secret, code)) {
-    throw new Error('MFA_INVALID_CODE')
-  }
+  const validTotpCode = verifyTotpCode(secret, code)
 
-  await prisma.$transaction([
-    prisma.userMfaSetting.update({
-      where: { userId },
-      data: {
-        enabled: false,
-        confirmedAt: null,
-      },
-    }),
-    prisma.mfaRecoveryCode.deleteMany({ where: { userId } }),
-  ])
+  await prisma.$transaction(async (transaction) => {
+    if (!validTotpCode && !(await consumeRecoveryCode(userId, code, transaction))) {
+      throw new Error('MFA_INVALID_CODE')
+    }
+
+    const update = await transaction.userMfaSetting.updateMany({
+      where: { userId, enabled: true, secretEncrypted: setting.secretEncrypted },
+      data: { enabled: false, confirmedAt: null },
+    })
+    if (update.count !== 1) throw new Error('MFA_DISABLE_CONFLICT')
+
+    await transaction.mfaRecoveryCode.deleteMany({ where: { userId } })
+  })
 
   return { enabled: false }
 }
 
+type RecoveryCodeClient = Pick<typeof prisma, 'mfaRecoveryCode'>
+
 /** ใช้ recovery code หนึ่งใบ ใบเดิมใช้ซ้ำไม่ได้ */
-async function consumeRecoveryCode(userId: string, code: string) {
+async function consumeRecoveryCode(
+  userId: string,
+  code: string,
+  client: RecoveryCodeClient = prisma
+) {
   const codeHash = hashRecoveryCode(code)
-  const recoveryCode = await prisma.mfaRecoveryCode.findUnique({ where: { codeHash } })
+  const recoveryCode = await client.mfaRecoveryCode.findUnique({ where: { codeHash } })
 
   if (!recoveryCode || recoveryCode.userId !== userId || recoveryCode.usedAt) {
     return false
   }
 
-  await prisma.mfaRecoveryCode.update({
-    where: { id: recoveryCode.id },
+  const consume = await client.mfaRecoveryCode.updateMany({
+    where: { id: recoveryCode.id, userId, usedAt: null },
     data: { usedAt: new Date() },
   })
 
-  return true
+  return consume.count === 1
 }
 
 /**
