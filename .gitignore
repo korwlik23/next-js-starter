@@ -70,3 +70,6 @@ next-env.d.ts
 
 # debug output
 lint_output.txt
+
+# Private uploads (payment slips) stored on local disk; never commit them
+/storage/private/

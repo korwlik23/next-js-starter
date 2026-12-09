@@ -263,7 +263,26 @@
       "featureLoadError": "機能フラグを読み込めませんでした",
       "featureUpdateError": "機能フラグを更新できませんでした",
       "tenantCreateFailed": "テナントを作成できませんでした",
-      "accountDeleteLocked": "試行回数が多すぎます。しばらくしてからもう一度お試しください。"
+      "accountDeleteLocked": "試行回数が多すぎます。しばらくしてからもう一度お試しください。",
+      "freePlanNotBillable": "???????????????",
+      "manualPaymentDisabled": "PromptPay ???????????????",
+      "subscriptionManagedByStripe": "???????????? Stripe ??????????",
+      "invalidPromptPayId": "????? PromptPay ID ??????",
+      "invoiceNotFound": "????????????",
+      "invoiceNotOpen": "????????????????????",
+      "paymentAlreadyApproved": "??????????????????",
+      "paymentSlipInvalid": "??? JPEG?PNG???? PDF ??????????????????",
+      "paymentSlipTooLarge": "?????????? 5 MB ??????????",
+      "paymentAlreadyReviewed": "??????????????????",
+      "invalidRejectionReason": "????? 1?500 ????????????",
+      "invalidPaymentStatus": "pending?approved?rejected ???????????????",
+      "cannotReviewOwnTenant": "????????????????????????????????",
+      "platformOperatorRequired": "????????????????????",
+      "paymentNotFound": "????????????",
+      "invalidPlan": "????? pro ??? enterprise ??????????",
+      "paymentSlipRequired": "???????????????",
+      "paymentSlipRateLimited": "?????????????????????????????",
+      "privateFileNotPublic": "???????????????????????"
     }
   },
   "translationsAdmin": {
@@ -491,7 +510,9 @@
     "analyticsDescription": "使用状況分析を表示",
     "noRecentActivity": "最近のアクティビティは検出されませんでした",
     "supportStatus": "サポートステータス",
-    "systemsOperational": "システムは正常に稼働しています"
+    "systemsOperational": "システムは正常に稼働しています",
+    "payments": "支払いの確認",
+    "paymentsDescription": "PromptPay振込明細の承認・却下（運営者のみ）"
   },
   "auditLogsPage": {
     "title": "監査ログ",
@@ -717,6 +738,58 @@
       "sso": "SSO / SAML",
       "prioritySupport": "優先サポート",
       "enterpriseUpload": "500MBのファイルアップロード"
+    },
+    "payWithPromptPay": "PromptPayで支払う",
+    "payByCard": "カードで支払う",
+    "invoiceNumber": "請求書番号",
+    "planPeriod": "{plan}プラン {start} – {end}",
+    "rejectedBecause": "振込明細が却下されました: {reason}",
+    "payNow": "支払う",
+    "viewInvoice": "表示",
+    "invoiceStatus": {
+      "paid": "支払済み",
+      "void": "無効",
+      "reviewing": "明細を確認中",
+      "rejected": "明細却下",
+      "awaitingPayment": "支払い待ち"
+    },
+    "promptpay": {
+      "title": "請求書 {number} をPromptPayで支払う",
+      "instructions": "タイの銀行アプリでQRコードを読み取り、振込明細をアップロードしてください。承認されるとプランが開始されます。",
+      "qrAlt": "{amount} のPromptPay QRコード",
+      "amount": "金額",
+      "accountName": "口座名義",
+      "period": "期間",
+      "slipLabel": "振込明細",
+      "slipHint": "JPEG、PNG、PDF（5 MBまで）",
+      "tooLarge": "ファイルが5 MBを超えています。",
+      "submit": "明細を送信",
+      "uploading": "アップロード中…",
+      "later": "後で支払う",
+      "submitted": "明細を送信しました。確認後にメールでお知らせします。"
+    },
+    "invoice": {
+      "title": "請求書",
+      "receiptTitle": "領収書",
+      "back": "請求ページに戻る",
+      "print": "印刷またはPDFで保存",
+      "notFound": "請求書が見つかりません。",
+      "issued": "発行日",
+      "paid": "支払日",
+      "status": "状態",
+      "billedTo": "請求先",
+      "item": "項目",
+      "quantity": "数量",
+      "unitPrice": "単価",
+      "lineTotal": "金額",
+      "lineDescription": "{plan}プラン利用料",
+      "subtotal": "小計",
+      "discount": "割引",
+      "discountCode": "割引（{code}）",
+      "total": "合計",
+      "paymentMethod": "支払方法: {method}",
+      "methodCard": "カード",
+      "methodPromptPay": "PromptPay振込"
     }
   },
   "common": {
@@ -1103,5 +1176,29 @@
     "networkError": "問題が発生しました。接続を確認して、もう一度お試しください。",
     "retry": "再試行",
     "backToLogin": "サインインに戻る"
+  },
+  "adminPayments": {
+    "title": "支払いの確認",
+    "description": "全ワークスペースのPromptPay振込明細です。承認前に銀行口座の入金を確認してください。",
+    "operatorsOnly": "支払いを確認できるのはプラットフォーム運営者のみです。",
+    "loadError": "支払いを読み込めませんでした。",
+    "empty": "項目はありません。",
+    "tabs": {
+      "pending": "確認待ち",
+      "approved": "承認済み",
+      "rejected": "却下"
+    },
+    "invoiceLine": "請求書 {number}、{plan}プラン、{date} 送信",
+    "amountMismatch": "請求額 {invoice} と一致しません。",
+    "rejectedBecause": "却下理由: {reason}",
+    "openSlip": "明細を開く",
+    "approve": "承認",
+    "reject": "却下",
+    "working": "保存中…",
+    "reasonLabel": "顧客に表示される理由",
+    "confirmReject": "明細を却下",
+    "cancel": "キャンセル",
+    "approved": "承認しました。プランが有効になりました。",
+    "rejected": "明細を却下しました。顧客は再送できます。"
   }
 }

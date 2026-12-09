@@ -63,6 +63,9 @@ export class BillingService {
         },
       ],
       mode: 'subscription',
+      subscription_data: {
+        metadata: { tenantId: tenant_id, plan },
+      },
       success_url: `${return_url}?success=true&session_id={CHECKOUT_SESSION_ID}`,
       cancel_url: `${return_url}?canceled=true`,
       metadata: {
@@ -162,6 +165,7 @@ export class BillingService {
         stripeCustomerId: customer_id,
         stripeSubscriptionId: subscription_id,
         plan,
+        provider: 'stripe',
         status: 'active',
         currentPeriodStart: new Date(),
         currentPeriodEnd: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
@@ -170,6 +174,7 @@ export class BillingService {
         stripeCustomerId: customer_id,
         stripeSubscriptionId: subscription_id,
         plan,
+        provider: 'stripe',
         status: 'active',
         currentPeriodStart: new Date(),
         currentPeriodEnd: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
@@ -208,6 +213,7 @@ export class BillingService {
     await prisma.subscription.update({
       where: { id: existing.id },
       data: {
+        provider: 'stripe',
         status,
         cancelAtPeriodEnd: cancel_at_period_end,
         currentPeriodStart: subscription_event.current_period_start
@@ -242,7 +248,7 @@ export class BillingService {
     // อัปเดตสถานะเป็น canceled
     await prisma.subscription.update({
       where: { id: existing.id },
-      data: { status: 'canceled' },
+      data: { provider: 'stripe', status: 'canceled' },
     })
 
     // ย้าย Tenant กลับไป free plan

@@ -11,6 +11,8 @@ export const TENANT_SCOPED_MODELS = new Set([
   'AuditLog',
   'EmailLog',
   'Invitation',
+  'Invoice',
+  'ManualPayment',
   'Role',
   'Subscription',
   'TenantMembership',

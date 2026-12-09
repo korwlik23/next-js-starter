@@ -1,7 +1,12 @@
 import crypto from 'crypto'
 import path from 'path'
-import { mkdir, readFile, writeFile } from 'fs/promises'
-import { GetObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3'
+import { mkdir, readFile, unlink, writeFile } from 'fs/promises'
+import {
+  DeleteObjectCommand,
+  GetObjectCommand,
+  PutObjectCommand,
+  S3Client,
+} from '@aws-sdk/client-s3'
 
 export type StorageDisk = 'local' | 's3'
 export type StorageVisibility = 'public' | 'private'
@@ -174,6 +179,18 @@ export async function GetStorageObject(key: string): Promise<StorageObjectBody> 
   } catch {
     return { body: await readFile(publicPath) }
   }
+}
+
+export async function DeleteStorageObject(key: string, visibility: StorageVisibility = 'private') {
+  const safeKey = sanitizeKey(key)
+  const config = getStorageConfig()
+
+  if (config.disk === 's3') {
+    await getS3Client(config).send(new DeleteObjectCommand({ Bucket: config.bucket, Key: safeKey }))
+    return
+  }
+
+  await unlink(getLocalPath(safeKey, visibility))
 }
 
 export function CreateSignedStorageUrl(key: string, expiresInSeconds = 300) {

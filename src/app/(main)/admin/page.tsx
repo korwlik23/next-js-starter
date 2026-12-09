@@ -86,6 +86,12 @@ export default function AdminPage() {
       desc: t('translationsDescription'),
     },
     {
+      label: t('payments'),
+      href: '/admin/payments',
+      icon: 'fact_check',
+      desc: t('paymentsDescription'),
+    },
+    {
       label: t('billing'),
       href: '/billing',
       icon: 'payments',

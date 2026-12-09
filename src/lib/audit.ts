@@ -2,6 +2,7 @@ import prisma from '@/lib/prisma'
 import { GenerateId } from '@/lib/ulid'
 import { logger } from '@/lib/logger'
 import { headers } from 'next/headers'
+import { describeError } from '@/utils/describe-error'
 
 // ─────────────────────────────────────────
 // AUDIT LOG SERVICE
@@ -76,6 +77,6 @@ export async function CreateAuditLog({
     // บันทึกลง System Logger ด้วย (สามารถนำไปออก ELK Stack หรือ Datadog ได้)
     logger.info(`[AUDIT] ${action}`, { userId, tenantId, entity, entityId })
   } catch (error) {
-    logger.error('[AUDIT] Failed to create audit log', { error })
+    logger.error('[AUDIT] Failed to create audit log', { error: describeError(error) })
   }
 }

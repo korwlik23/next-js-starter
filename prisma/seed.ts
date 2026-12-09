@@ -132,12 +132,13 @@ async function main() {
   const hashedPassword = await bcrypt.hash('password123', 12)
   const ownerUser = await prisma.user.upsert({
     where: { email: 'owner@starter.dev' },
-    update: {},
+    update: { isPlatformOperator: true },
     create: {
       id: ulid(),
       name: 'Owner',
       email: 'owner@starter.dev',
       password: hashedPassword,
+      isPlatformOperator: true,
     },
   })
 

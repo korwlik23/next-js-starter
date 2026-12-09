@@ -19,8 +19,11 @@ model User {
   createdAt               DateTime                 @default(now())
   updatedAt               DateTime                 @updatedAt
   deletedAt               DateTime?
+  isPlatformOperator      Boolean                  @default(false)
   accounts                Account[]
   auditLogs               AuditLog[]
+  manualPaymentsSubmitted ManualPayment[]          @relation("ManualPaymentSubmittedBy")
+  manualPaymentsReviewed  ManualPayment[]          @relation("ManualPaymentReviewedBy")
   notifications           Notification[]
   refreshTokens           RefreshToken[]
   permissions             UserPermission[]
@@ -54,6 +57,8 @@ model Tenant {
   invitations   Invitation[]
   roles         Role[]
   subscriptions Subscription?
+  invoices     Invoice[]
+  manualPayments ManualPayment[]
 
   @@index([isActive])
   @@index([plan])
@@ -261,8 +266,10 @@ model Subscription {
   stripeSubscriptionId String?   @unique
   plan                 String    @default("free")
   status               String    @default("active")
+  provider             String    @default("stripe")
   currentPeriodStart   DateTime?
   currentPeriodEnd     DateTime?
+  graceEndsAt          DateTime?
   cancelAtPeriodEnd    Boolean   @default(false)
   createdAt            DateTime  @default(now())
   updatedAt            DateTime  @updatedAt
@@ -485,6 +492,7 @@ model UploadedFile {
   status     String    @default("active")
   createdAt  DateTime  @default(now())
   deletedAt  DateTime?
+  manualPayment ManualPayment?
 
   @@index([tenantId])
   @@index([userId])
@@ -493,6 +501,63 @@ model UploadedFile {
   @@index([storageKey])
   @@index([deletedAt])
   @@map("uploaded_files")
+}
+
+model InvoiceCounter {
+  periodKey String @id
+  sequence  Int
+
+  @@map("invoice_counters")
+}
+
+model Invoice {
+  id              String         @id
+  tenantId        String
+  number          String         @unique
+  provider        String
+  status          String         @default("open")
+  plan            String
+  currency        String         @default("THB")
+  subtotal        Int
+  discount        Int            @default(0)
+  couponCode      String?
+  total           Int
+  periodStart     DateTime
+  periodEnd       DateTime
+  stripeInvoiceId String?        @unique
+  paidAt          DateTime?
+  openManualKey   String?        @unique
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+  tenant          Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  manualPayment   ManualPayment?
+
+  @@index([tenantId, createdAt])
+  @@map("invoices")
+}
+
+model ManualPayment {
+  id            String       @id
+  tenantId      String
+  invoiceId     String       @unique
+  method        String       @default("promptpay")
+  amount        Int
+  slipFileId    String       @unique
+  status        String       @default("pending")
+  submittedById String
+  reviewedById  String?
+  reviewedAt    DateTime?
+  rejectReason  String?      @db.VarChar(500)
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+  tenant        Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  invoice       Invoice      @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  slipFile      UploadedFile @relation(fields: [slipFileId], references: [id], onDelete: Restrict)
+  submittedBy   User         @relation("ManualPaymentSubmittedBy", fields: [submittedById], references: [id], onDelete: Restrict)
+  reviewedBy    User?        @relation("ManualPaymentReviewedBy", fields: [reviewedById], references: [id], onDelete: SetNull)
+
+  @@index([status, createdAt])
+  @@map("manual_payments")
 }
 
 model EmailLog {

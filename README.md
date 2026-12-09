@@ -12,6 +12,7 @@ A production-ready Next.js Starter Template designed for scalability, SaaS appli
 - **Design System:** Tailwind CSS v4, Lucide Icons, Fully Reusable Components (`src/components/ui`)
 - **Developer Tools:** Built-in UI Explorer (`/dev/ui`)
 - **External Integrations:** Stripe Billing, Resend Email, OAuth (Google/Github)
+- **Thai billing:** PromptPay QR checkout with transfer-slip upload, operator review at `/admin/payments`, and printable invoices/receipts at `/billing/invoices/{id}`. Set `PROMPTPAY_ID` (phone or national/tax ID) and `PROMPTPAY_ACCOUNT_NAME`; mark operators with `users.isPlatformOperator`. Slips are stored privately under `storage/private/` (gitignored).
 - **Testing:** Unit Tests with Jest & E2E Tests with Playwright
 
 ## Project Planning

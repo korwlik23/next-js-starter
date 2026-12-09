@@ -263,7 +263,26 @@
       "featureLoadError": "Unable to load feature flags",
       "featureUpdateError": "Unable to update feature flag",
       "tenantCreateFailed": "Unable to create tenant",
-      "accountDeleteLocked": "Too many incorrect attempts. Please try again later."
+      "accountDeleteLocked": "Too many incorrect attempts. Please try again later.",
+      "freePlanNotBillable": "The free plan does not require payment.",
+      "manualPaymentDisabled": "Manual PromptPay payments are not configured.",
+      "subscriptionManagedByStripe": "This subscription is managed by Stripe.",
+      "invalidPromptPayId": "The configured PromptPay ID is invalid.",
+      "invoiceNotFound": "Invoice not found.",
+      "invoiceNotOpen": "This invoice is not open for payment.",
+      "paymentAlreadyApproved": "This payment has already been approved.",
+      "paymentSlipInvalid": "Upload a JPEG, PNG, or PDF file with valid contents.",
+      "paymentSlipTooLarge": "The payment slip must not exceed 5 MB.",
+      "paymentAlreadyReviewed": "This payment has already been reviewed.",
+      "invalidRejectionReason": "Rejection reason must contain 1 to 500 characters.",
+      "invalidPaymentStatus": "Choose pending, approved, or rejected.",
+      "cannotReviewOwnTenant": "Platform operators cannot review payments from their own tenant.",
+      "platformOperatorRequired": "Platform operator access is required.",
+      "paymentNotFound": "Payment not found.",
+      "invalidPlan": "Choose a paid plan: pro or enterprise.",
+      "paymentSlipRequired": "A payment slip file is required.",
+      "paymentSlipRateLimited": "Too many payment slip uploads. Try again shortly.",
+      "privateFileNotPublic": "Private files require authorized access."
     }
   },
   "translationsAdmin": {
@@ -491,7 +510,9 @@
     "analyticsDescription": "View usage analytics",
     "noRecentActivity": "No recent activity detected",
     "supportStatus": "Support Status",
-    "systemsOperational": "Systems operational"
+    "systemsOperational": "Systems operational",
+    "payments": "Payment review",
+    "paymentsDescription": "Approve or reject PromptPay transfer slips (platform operators)"
   },
   "auditLogsPage": {
     "title": "Audit Logs",
@@ -717,6 +738,58 @@
       "sso": "SSO / SAML",
       "prioritySupport": "Priority Support",
       "enterpriseUpload": "500MB file uploads"
+    },
+    "payWithPromptPay": "Pay with PromptPay",
+    "payByCard": "Pay by card",
+    "invoiceNumber": "Invoice",
+    "planPeriod": "{plan} plan, {start} – {end}",
+    "rejectedBecause": "Slip rejected: {reason}",
+    "payNow": "Pay now",
+    "viewInvoice": "View",
+    "invoiceStatus": {
+      "paid": "Paid",
+      "void": "Void",
+      "reviewing": "Checking slip",
+      "rejected": "Slip rejected",
+      "awaitingPayment": "Awaiting payment"
+    },
+    "promptpay": {
+      "title": "Pay invoice {number} with PromptPay",
+      "instructions": "Scan the QR code with any Thai banking app, then upload the transfer slip. Your plan starts once the slip is approved.",
+      "qrAlt": "PromptPay QR code for {amount}",
+      "amount": "Amount",
+      "accountName": "Account name",
+      "period": "Period",
+      "slipLabel": "Transfer slip",
+      "slipHint": "JPEG, PNG or PDF, up to 5 MB.",
+      "tooLarge": "The file is larger than 5 MB.",
+      "submit": "Send slip for review",
+      "uploading": "Uploading…",
+      "later": "Pay later",
+      "submitted": "Slip sent. We will email you once it is checked."
+    },
+    "invoice": {
+      "title": "Invoice",
+      "receiptTitle": "Receipt",
+      "back": "Back to billing",
+      "print": "Print or save as PDF",
+      "notFound": "Invoice not found.",
+      "issued": "Issued",
+      "paid": "Paid on",
+      "status": "Status",
+      "billedTo": "Billed to",
+      "item": "Item",
+      "quantity": "Qty",
+      "unitPrice": "Unit price",
+      "lineTotal": "Amount",
+      "lineDescription": "{plan} plan subscription",
+      "subtotal": "Subtotal",
+      "discount": "Discount",
+      "discountCode": "Discount ({code})",
+      "total": "Total",
+      "paymentMethod": "Paid by {method}",
+      "methodCard": "card",
+      "methodPromptPay": "PromptPay transfer"
     }
   },
   "common": {
@@ -1103,5 +1176,29 @@
     "networkError": "Something went wrong. Check your connection and try again.",
     "retry": "Try again",
     "backToLogin": "Back to sign in"
+  },
+  "adminPayments": {
+    "title": "Payment review",
+    "description": "PromptPay transfer slips from every workspace. Check the slip against the bank before approving.",
+    "operatorsOnly": "Only platform operators can review payments.",
+    "loadError": "Could not load payments.",
+    "empty": "Nothing here.",
+    "tabs": {
+      "pending": "Waiting",
+      "approved": "Approved",
+      "rejected": "Rejected"
+    },
+    "invoiceLine": "Invoice {number}, {plan} plan, sent {date}",
+    "amountMismatch": "Does not match the invoice total of {invoice}.",
+    "rejectedBecause": "Rejected: {reason}",
+    "openSlip": "Open slip",
+    "approve": "Approve",
+    "reject": "Reject",
+    "working": "Saving…",
+    "reasonLabel": "Reason the customer will see",
+    "confirmReject": "Reject slip",
+    "cancel": "Cancel",
+    "approved": "Payment approved; the plan is active.",
+    "rejected": "Slip rejected; the customer can send a new one."
   }
 }

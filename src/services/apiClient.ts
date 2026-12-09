@@ -52,15 +52,17 @@ export async function apiClient<T = unknown>(
 ): Promise<ApiResult<T>> {
   const { method = 'GET', body, headers = {} } = options
 
+  // FormData sets its own multipart boundary, so it must not get a JSON content type.
+  const isForm = typeof FormData !== 'undefined' && body instanceof FormData
   const reqHeaders: Record<string, string> = {
-    'Content-Type': 'application/json',
+    ...(isForm ? {} : { 'Content-Type': 'application/json' }),
     ...headers,
   }
 
   const reqInit: RequestInit = {
     method,
     headers: reqHeaders,
-    ...(body ? { body: JSON.stringify(body) } : {}),
+    ...(body ? { body: isForm ? (body as FormData) : JSON.stringify(body) } : {}),
   }
 
   let res = await fetch(url, reqInit)
@@ -108,4 +110,7 @@ export const api = {
   put: <T>(url: string, body: unknown) => apiClient<T>(url, { method: 'PUT', body }),
 
   delete: <T>(url: string, body?: unknown) => apiClient<T>(url, { method: 'DELETE', body }),
+
+  /** Multipart POST, e.g. file uploads. */
+  upload: <T>(url: string, form: FormData) => apiClient<T>(url, { method: 'POST', body: form }),
 }
