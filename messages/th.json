@@ -223,6 +223,7 @@
       "userDeleteError": "ไม่สามารถลบผู้ใช้ได้",
       "userReadForbidden": "คุณไม่มีสิทธิ์อ่านข้อมูลผู้ใช้อื่น",
       "userUpdateForbidden": "คุณไม่มีสิทธิ์แก้ไขข้อมูลผู้ใช้อื่น",
+      "userAccessChangeForbidden": "คุณไม่มีสิทธิ์เปลี่ยนบทบาทหรือสถานะบัญชี",
       "userDeleteForbidden": "คุณไม่มีสิทธิ์ลบผู้ใช้อื่น",
       "userPasswordChangeForbidden": "คุณไม่มีสิทธิ์เปลี่ยนรหัสผ่านผู้อื่น",
       "userNotFound": "ไม่พบผู้ใช้งาน",

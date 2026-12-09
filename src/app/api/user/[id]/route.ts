@@ -107,6 +107,15 @@ export async function PATCH(req: NextRequest, { params }: Params) {
       )
     }
 
+    // การแก้ข้อมูลตัวเองไม่ได้ใช้สิทธิ์ user.update จึงห้ามแตะ role และสถานะบัญชี
+    // ไม่อย่างนั้นผู้ใช้ทั่วไปจะตั้งตัวเองเป็น admin หรือเปิดบัญชีที่ถูกระงับได้
+    const changesAccess = parsed.data.roleIds !== undefined || parsed.data.isActive !== undefined
+    if (changesAccess && !can(authUser, PERMISSIONS.USER_UPDATE))
+      return forbidden(
+        translate(locale, 'api.messages.userAccessChangeForbidden'),
+        ERROR_CODES.FORBIDDEN
+      )
+
     const user = await getUserByIdService(id, authUser.tenantId ?? null)
     if (!user)
       return notFound(translate(locale, 'api.messages.userNotFound'), ERROR_CODES.USER_NOT_FOUND)

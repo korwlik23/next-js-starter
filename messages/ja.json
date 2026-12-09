@@ -223,6 +223,7 @@
       "userDeleteError": "ユーザーを削除できませんでした",
       "userReadForbidden": "他のユーザーを閲覧する権限がありません",
       "userUpdateForbidden": "他のユーザーを更新する権限がありません",
+      "userAccessChangeForbidden": "ロールやアカウント状態を変更する権限がありません",
       "userDeleteForbidden": "他のユーザーを削除する権限がありません",
       "userPasswordChangeForbidden": "他のユーザーのパスワードを変更する権限がありません",
       "userNotFound": "ユーザーが見つかりません",
