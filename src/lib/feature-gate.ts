@@ -4,6 +4,7 @@
 // ────────────────────────────────────────
 
 import { PLANS } from '@/constants'
+import { PLAN_LIMITS as BILLING_LIMITS } from '@/modules/billing/limits'
 
 // ─── ประเภท Feature ที่ระบบรองรับ
 export const FEATURES = {
@@ -45,11 +46,14 @@ interface PlanLimits {
   webhook: boolean
 }
 
-// ─── Plan → Feature Map
+/** billing ใช้ -1 แทนไม่จำกัด ส่วนที่นี่เทียบตัวเลขตรงๆ จึงใช้ Infinity */
+const toCount = (limit: number) => (limit === -1 ? Infinity : limit)
+
+// ─── Plan → Feature Map (จำนวน users/projects มาจาก modules/billing/limits ที่เดียว)
 export const PLAN_LIMITS: Record<string, PlanLimits> = {
   [PLANS.FREE]: {
-    max_users: 3,
-    max_projects: 5,
+    max_users: toCount(BILLING_LIMITS.free.maxUsers),
+    max_projects: toCount(BILLING_LIMITS.free.maxProjects),
     custom_domain: false,
     api_access: false,
     audit_log: false,
@@ -60,8 +64,8 @@ export const PLAN_LIMITS: Record<string, PlanLimits> = {
     webhook: false,
   },
   [PLANS.PRO]: {
-    max_users: 20,
-    max_projects: 50,
+    max_users: toCount(BILLING_LIMITS.pro.maxUsers),
+    max_projects: toCount(BILLING_LIMITS.pro.maxProjects),
     custom_domain: true,
     api_access: true,
     audit_log: true,
@@ -72,8 +76,8 @@ export const PLAN_LIMITS: Record<string, PlanLimits> = {
     webhook: true,
   },
   [PLANS.ENTERPRISE]: {
-    max_users: Infinity,
-    max_projects: Infinity,
+    max_users: toCount(BILLING_LIMITS.enterprise.maxUsers),
+    max_projects: toCount(BILLING_LIMITS.enterprise.maxProjects),
     custom_domain: true,
     api_access: true,
     audit_log: true,
@@ -103,7 +107,7 @@ export function CanAccessFeature(plan: string, feature: FeatureKey): boolean {
 
 /**
  * ดึงค่า limit ของ feature ตาม plan
- * @example GetFeatureLimit('pro', 'max_users') → 20
+ * @example GetFeatureLimit('pro', 'max_users') → 10
  */
 export function GetFeatureLimit(plan: string, feature: FeatureKey): number | boolean {
   const limits = PLAN_LIMITS[plan]

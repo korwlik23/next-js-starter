@@ -9,6 +9,7 @@ jest.mock('@/lib/prisma', () => ({
   user: { findFirst: jest.fn(), create: jest.fn(), updateMany: jest.fn() },
   userRole: { findMany: jest.fn(), deleteMany: jest.fn(), upsert: jest.fn() },
   $transaction: jest.fn(),
+  $queryRaw: jest.fn(),
 }))
 jest.mock('@/lib/tenant-context', () => ({
   runUnscoped: (_reason: string, callback: () => unknown) => callback(),
@@ -51,6 +52,25 @@ describe('AcceptInvitationService', () => {
     db.userRole.deleteMany.mockResolvedValue({ count: 0 })
     db.userRole.upsert.mockResolvedValue({})
     db.$transaction.mockImplementation((callback: (tx: unknown) => unknown) => callback(prisma))
+    db.$queryRaw.mockReset().mockResolvedValue([{ plan: 'pro', members: 1 }])
+  })
+
+  it('refuses to join a full workspace and writes no user', async () => {
+    db.$queryRaw.mockResolvedValue([{ plan: 'free', members: 3 }])
+    const accept = await getAcceptService()
+
+    await expect(
+      accept?.(
+        {
+          token: rawToken,
+          name: 'New Person',
+          password: 'strong-pass-1',
+          confirmPassword: 'strong-pass-1',
+        },
+        null
+      )
+    ).rejects.toMatchObject({ code: 'PLAN_USER_LIMIT_REACHED', status: 403 })
+    expect(db.user.create).not.toHaveBeenCalled()
   })
 
   it('creates a verified account with the invited tenant role and claims the invitation first', async () => {

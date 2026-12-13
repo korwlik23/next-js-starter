@@ -57,7 +57,7 @@ export {
   DowngradeExpiredTrials,
   GetTrialDaysRemaining,
 } from './trial'
-export { CheckUserLimit, CheckProjectLimit, CheckFileUploadLimit } from './usage-limit'
+export { CheckUserLimit, CheckFileUploadLimit } from './usage-limit'
 
 // ─── SSO
 export {

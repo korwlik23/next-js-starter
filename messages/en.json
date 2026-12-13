@@ -282,6 +282,7 @@
       "invalidPlan": "Choose a paid plan: pro or enterprise.",
       "paymentSlipRequired": "A payment slip file is required.",
       "paymentSlipRateLimited": "Too many payment slip uploads. Try again shortly.",
+      "planUserLimitReached": "This workspace has reached the member limit of its plan. Upgrade the plan or remove a member first.",
       "privateFileNotPublic": "Private files require authorized access."
     }
   },
@@ -722,10 +723,10 @@
     "monthly": "/month",
     "features": {
       "freeUsers": "Up to 3 users",
-      "freeProjects": "Up to 5 projects",
+      "freeProjects": "Up to 1 project",
       "freeUpload": "10MB file uploads",
-      "proUsers": "Up to 20 users",
-      "proProjects": "Up to 50 projects",
+      "proUsers": "Up to 10 users",
+      "proProjects": "Up to 10 projects",
       "customDomain": "Custom Domain",
       "apiAccess": "API Access",
       "auditLog": "Audit Log",

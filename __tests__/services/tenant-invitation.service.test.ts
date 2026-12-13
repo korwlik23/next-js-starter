@@ -17,6 +17,7 @@ jest.mock('@/lib/prisma', () => ({
   },
   userRole: { findMany: jest.fn() },
   $transaction: jest.fn(),
+  $queryRaw: jest.fn(),
 }))
 jest.mock('@/lib/tenant-context', () => ({
   runUnscoped: (_reason: string, callback: () => unknown) => callback(),
@@ -65,6 +66,17 @@ describe('team invitation creation', () => {
       Promise.resolve({ ...data, createdAt: new Date() })
     )
     db.$transaction.mockImplementation((callback: (tx: unknown) => unknown) => callback(prisma))
+    db.$queryRaw.mockReset().mockResolvedValue([{ plan: 'pro', members: 1 }])
+  })
+
+  it('refuses to invite anyone once the plan is full', async () => {
+    db.$queryRaw.mockResolvedValue([{ plan: 'free', members: 3 }])
+
+    await expect(
+      InviteUserService('inviter-1', 'team@example.com', 'member', 'tenant-1')
+    ).rejects.toMatchObject({ code: 'PLAN_USER_LIMIT_REACHED', status: 403 })
+    expect(db.invitation.create).not.toHaveBeenCalled()
+    expect(sendInvite).not.toHaveBeenCalled()
   })
 
   it('accepts surrounding email whitespace before service normalization', () => {

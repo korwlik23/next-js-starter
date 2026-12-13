@@ -15,6 +15,7 @@ import {
   InvitationServiceError,
 } from '@/modules/tenant/invitation.service'
 import { acceptInvitationSchema } from '@/modules/tenant/invitation.schema'
+import { BillingDomainError, billingErrorResponse } from '@/modules/billing/errors'
 import { badRequest, errorResponse, serverError, successResponse } from '@/utils/api'
 
 export async function POST(request: NextRequest) {
@@ -45,6 +46,7 @@ export async function POST(request: NextRequest) {
 
     return successResponse({ tenantId: accepted.tenantId }, t('api.messages.invitationAccepted'))
   } catch (error) {
+    if (error instanceof BillingDomainError) return billingErrorResponse(error, request)
     if (error instanceof InvitationServiceError) {
       const messageKeys: Record<string, string> = {
         INVITE_INVALID: 'api.messages.inviteInvalid',

@@ -23,6 +23,7 @@ const BILLING_MESSAGE_KEYS: Record<string, string> = {
   INVALID_REJECTION_REASON: 'invalidRejectionReason',
   INVALID_PAYMENT_STATUS: 'invalidPaymentStatus',
   PLATFORM_OPERATOR_CANNOT_REVIEW_OWN_TENANT: 'cannotReviewOwnTenant',
+  PLAN_USER_LIMIT_REACHED: 'planUserLimitReached',
   PLATFORM_OPERATOR_REQUIRED: 'platformOperatorRequired',
 }
 

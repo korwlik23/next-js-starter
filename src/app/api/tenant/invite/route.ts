@@ -2,6 +2,7 @@ import { NextRequest } from 'next/server'
 import { withAuth } from '@/lib/authorize'
 import { InviteUserService, InvitationServiceError } from '@/modules/tenant/invitation.service'
 import { createInvitationSchema } from '@/modules/tenant/invitation.schema'
+import { BillingDomainError, billingErrorResponse } from '@/modules/billing/errors'
 import { successResponse, badRequest, errorResponse, serverError } from '@/utils/api'
 import { ERROR_CODES } from '@/constants'
 import { getLocaleFromRequest, translate } from '@/i18n/server'
@@ -26,6 +27,8 @@ export const POST = withAuth(
       const invite = await InviteUserService(user.userId, email, roleId, tenantId)
       return successResponse(invite, t('api.messages.invitationSent'))
     } catch (error: any) {
+      if (error instanceof BillingDomainError)
+        return billingErrorResponse(error, req as NextRequest)
       if (error instanceof InvitationServiceError) {
         const messageKey =
           error.code === 'INVITE_ACCOUNT_INELIGIBLE'

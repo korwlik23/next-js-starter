@@ -7,6 +7,7 @@ import { runUnscoped } from '@/lib/tenant-context'
 import { GenerateId } from '@/lib/ulid'
 import { EmailService } from '@/services/email.service'
 import { hashToken, normalizeEmail } from '@/modules/auth/internal/tokens'
+import { assertSeatAvailable } from '@/modules/billing/seats'
 import type { AcceptInvitationInput } from './invitation.schema'
 
 type InviteErrorCode =
@@ -235,6 +236,7 @@ export async function InviteUserService(
   const token = randomBytes(32).toString('base64url')
   const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000)
   const invitation = await prisma.$transaction(async (tx) => {
+    await assertSeatAvailable(tx, tenantId)
     await tx.invitation.updateMany({
       where: { tenantId, email: normalizedEmail, status: InvitationStatus.PENDING },
       data: { status: InvitationStatus.REJECTED },
@@ -332,6 +334,7 @@ export async function AcceptInvitationService(
       })
       const role = await findAssignableRole(invitation!.roleId, invitation!.tenantId, tx)
       if (!tenant || !role || !isRoleAssignable(role, invitation!.tenantId)) invalidInvitation()
+      await assertSeatAvailable(tx, invitation!.tenantId)
 
       const currentUser = await findUserByEmail(invitedEmail, invitation!.tenantId, tx)
       if (!currentUser) {

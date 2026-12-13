@@ -1,6 +1,7 @@
 import bcrypt from 'bcryptjs'
 import prisma from '@/lib/prisma'
 import { GenerateId } from '@/lib/ulid'
+import { assertSeatAvailable } from '@/modules/billing/seats'
 import type { CreateUserInput, UpdateUserInput, UpdatePasswordInput } from './schema'
 import type { PaginationParams } from '@/types'
 import { paginationConfig } from '@/config'
@@ -89,22 +90,26 @@ export async function createUserService(input: CreateUserInput) {
   const hashed = await bcrypt.hash(input.password, 12)
   const assignableRoleIds = await getAssignableRoleIds(input.roleIds, input.tenantId)
 
-  return prisma.user.create({
-    data: {
-      id: GenerateId(),
-      name: input.name,
-      email: input.email,
-      password: hashed,
-      tenantId: input.tenantId,
-      ...(assignableRoleIds.length
-        ? {
-            roles: {
-              create: assignableRoleIds.map((roleId) => ({ roleId, tenantId: input.tenantId })),
-            },
-          }
-        : {}),
-    },
-    select: userSelect,
+  return prisma.$transaction(async (tx) => {
+    if (input.tenantId) await assertSeatAvailable(tx, input.tenantId)
+
+    return tx.user.create({
+      data: {
+        id: GenerateId(),
+        name: input.name,
+        email: input.email,
+        password: hashed,
+        tenantId: input.tenantId,
+        ...(assignableRoleIds.length
+          ? {
+              roles: {
+                create: assignableRoleIds.map((roleId) => ({ roleId, tenantId: input.tenantId })),
+              },
+            }
+          : {}),
+      },
+      select: userSelect,
+    })
   })
 }
 
@@ -118,11 +123,22 @@ export async function updateUserService(
 
   return prisma.$transaction(async (tx) => {
     // การยืนยันผูกกับอีเมลเดิม ถ้าปล่อยติดไปกับอีเมลใหม่ จะอ้างเป็นเจ้าของอีเมลคนอื่นได้
-    const current = userData.email
-      ? await tx.user.findUnique({ where: { id }, select: { email: true } })
-      : null
+    const current =
+      userData.email || userData.isActive
+        ? await tx.user.findUnique({
+            where: { id },
+            select: { email: true, isActive: true, tenantId: true },
+          })
+        : null
     const emailChanged =
-      !!current && current.email.toLowerCase() !== userData.email?.trim().toLowerCase()
+      !!current &&
+      !!userData.email &&
+      current.email.toLowerCase() !== userData.email.trim().toLowerCase()
+
+    // เปิดบัญชีที่ถูกระงับกลับมา = ใช้ที่นั่งเพิ่มหนึ่งที่
+    if (userData.isActive && current && !current.isActive && current.tenantId) {
+      await assertSeatAvailable(tx, current.tenantId)
+    }
 
     await tx.user.update({
       where: { id, deletedAt: null },

@@ -2,6 +2,7 @@ import type { NextRequest } from 'next/server'
 import { withAuth } from '@/lib/authorize'
 import { getUsersService, createUserService } from '@/modules/user/service'
 import { createUserSchema } from '@/modules/user/schema'
+import { BillingDomainError, billingErrorResponse } from '@/modules/billing/errors'
 import { createdResponse, paginatedResponse, badRequest, serverError } from '@/utils/api'
 import { PERMISSIONS } from '@/constants'
 import { logger } from '@/lib/logger'
@@ -71,6 +72,8 @@ export const POST = withAuth(
 
       return createdResponse(newUser, translate(locale, 'api.messages.userCreated'))
     } catch (error) {
+      if (error instanceof BillingDomainError)
+        return billingErrorResponse(error, req as NextRequest)
       logger.error('POST /api/user error', error)
       if (error instanceof Error && error.message === 'EMAIL_EXISTS') {
         return badRequest(translate(locale, 'api.messages.emailExists'))

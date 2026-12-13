@@ -6,6 +6,7 @@
 import prisma from '@/lib/prisma'
 import { PLAN_LIMITS } from '@/lib/feature-gate'
 import { logger } from '@/lib/logger'
+import { describeError } from '@/utils/describe-error'
 
 interface UsageCheckResult {
   /** อนุญาตให้ทำได้หรือไม่ */
@@ -19,7 +20,9 @@ interface UsageCheckResult {
 }
 
 /**
- * ตรวจสอบจำนวน users ของ tenant
+ * จำนวนสมาชิกที่ใช้งานอยู่เทียบกับ limit ของ plan สำหรับแสดงผล
+ * ถ้าอ่านข้อมูลไม่ได้จะ throw ไม่ตอบว่า "อนุญาต"
+ * การบังคับ limit ตอนเพิ่มสมาชิกใช้ assertSeatAvailable ใน transaction (modules/billing/seats)
  */
 export async function CheckUserLimit(tenant_id: string): Promise<UsageCheckResult> {
   try {
@@ -29,11 +32,11 @@ export async function CheckUserLimit(tenant_id: string): Promise<UsageCheckResul
     })
 
     const plan = tenant?.plan ?? 'free'
-    const max_limit = PLAN_LIMITS[plan]?.max_users ?? 3
+    const max_limit = (PLAN_LIMITS[plan] ?? PLAN_LIMITS.free).max_users
 
-    // นับจำนวน users ที่ผูกกับ tenant นี้
-    const current_usage = await prisma.userRole.count({
-      where: { tenantId: tenant_id },
+    // นับคน ไม่ใช่แถว role เพราะหนึ่งคนมีได้หลาย role
+    const current_usage = await prisma.user.count({
+      where: { tenantId: tenant_id, isActive: true, deletedAt: null },
     })
 
     const remaining = Math.max(0, max_limit - current_usage)
@@ -45,38 +48,11 @@ export async function CheckUserLimit(tenant_id: string): Promise<UsageCheckResul
       remaining,
     }
   } catch (error) {
-    logger.error('[UsageLimit] Failed to check user limit', { error, tenant_id })
-    // กรณี error — อนุญาตไว้ก่อน (fail open)
-    return { is_allowed: true, current_usage: 0, max_limit: Infinity, remaining: Infinity }
-  }
-}
-
-/**
- * ตรวจสอบจำนวน projects ของ tenant (ตัวอย่าง — ปรับ model ตามจริง)
- */
-export async function CheckProjectLimit(tenant_id: string): Promise<UsageCheckResult> {
-  try {
-    const tenant = await prisma.tenant.findUnique({
-      where: { id: tenant_id },
+    logger.error('[UsageLimit] Failed to check user limit', {
+      error: describeError(error),
+      tenant_id,
     })
-
-    const plan = tenant?.plan ?? 'free'
-    const max_limit = PLAN_LIMITS[plan]?.max_projects ?? 5
-
-    // TODO: เปลี่ยน query ตาม model จริง — ตัวอย่างใช้ count invitations เป็น demo
-    const current_usage = 0
-
-    const remaining = Math.max(0, max_limit - current_usage)
-
-    return {
-      is_allowed: current_usage < max_limit,
-      current_usage,
-      max_limit,
-      remaining,
-    }
-  } catch (error) {
-    logger.error('[UsageLimit] Failed to check project limit', { error, tenant_id })
-    return { is_allowed: true, current_usage: 0, max_limit: Infinity, remaining: Infinity }
+    throw error
   }
 }
 

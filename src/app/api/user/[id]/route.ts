@@ -8,6 +8,7 @@ import {
   updatePasswordService,
 } from '@/modules/user/service'
 import { ResendEmailVerificationService } from '@/modules/auth/service'
+import { BillingDomainError, billingErrorResponse } from '@/modules/billing/errors'
 import { describeError } from '@/utils/describe-error'
 import { updatePasswordSchema, updateUserSchema } from '@/modules/user/schema'
 import {
@@ -149,6 +150,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
 
     return successResponse(updated, translate(locale, 'api.messages.userUpdated'))
   } catch (error) {
+    if (error instanceof BillingDomainError) return billingErrorResponse(error, req)
     if (error instanceof Error && error.message === 'CURRENT_PASSWORD_INVALID') {
       return badRequest(
         translate(locale, 'api.messages.currentPasswordInvalid'),
