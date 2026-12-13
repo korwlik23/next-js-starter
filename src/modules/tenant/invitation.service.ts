@@ -316,6 +316,10 @@ export async function AcceptInvitationService(
   let userId: string
   try {
     userId = await prisma.$transaction(async (tx) => {
+      // Lock the tenant before any other row: concurrent joins that claim their
+      // invitation first end up waiting on each other and deadlock.
+      await assertSeatAvailable(tx, invitation!.tenantId)
+
       const claim = await runUnscoped('Claim invitation once before writes', () =>
         tx.invitation.updateMany({
           where: {
@@ -334,7 +338,6 @@ export async function AcceptInvitationService(
       })
       const role = await findAssignableRole(invitation!.roleId, invitation!.tenantId, tx)
       if (!tenant || !role || !isRoleAssignable(role, invitation!.tenantId)) invalidInvitation()
-      await assertSeatAvailable(tx, invitation!.tenantId)
 
       const currentUser = await findUserByEmail(invitedEmail, invitation!.tenantId, tx)
       if (!currentUser) {

@@ -91,6 +91,8 @@ describe('AcceptInvitationService', () => {
     const claimOrder = db.invitation.updateMany.mock.invocationCallOrder[0]
     const createOrder = db.user.create.mock.invocationCallOrder[0]
     expect(claimOrder).toBeLessThan(createOrder)
+    // The tenant lock comes first, otherwise concurrent joins deadlock.
+    expect(db.$queryRaw.mock.invocationCallOrder[0]).toBeLessThan(claimOrder)
     expect(db.user.create).toHaveBeenCalledWith(
       expect.objectContaining({
         data: expect.objectContaining({
