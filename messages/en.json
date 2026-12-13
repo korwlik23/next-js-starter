@@ -284,7 +284,18 @@
       "paymentSlipRateLimited": "Too many payment slip uploads. Try again shortly.",
       "planUserLimitReached": "This workspace has reached the member limit of its plan. Upgrade the plan or remove a member first.",
       "privateFileNotPublic": "Private files require authorized access.",
-      "workspaceNotFound": "Workspace not found."
+      "workspaceNotFound": "Workspace not found.",
+      "invoiceUnderReview": "A transfer slip is waiting for review. Wait for the result before changing this payment.",
+      "couponInvalid": "This coupon code is not valid.",
+      "couponExpired": "This coupon has expired.",
+      "couponExhausted": "This coupon has been used up.",
+      "couponNotApplicable": "This coupon does not apply to the chosen plan.",
+      "couponAlreadyUsed": "Your workspace has already used this coupon.",
+      "couponRateLimited": "Too many coupon attempts. Try again in a minute.",
+      "couponCodeTaken": "A coupon with this code already exists.",
+      "couponNotFound": "Coupon not found.",
+      "couponLimitBelowUsage": "The limit cannot be lower than the number of uses so far.",
+      "couponInputInvalid": "Check the coupon details and try again."
     }
   },
   "translationsAdmin": {
@@ -514,7 +525,9 @@
     "supportStatus": "Support Status",
     "systemsOperational": "Systems operational",
     "payments": "Payment review",
-    "paymentsDescription": "Approve or reject PromptPay transfer slips (platform operators)"
+    "paymentsDescription": "Approve or reject PromptPay transfer slips (platform operators)",
+    "coupons": "Coupons",
+    "couponsDescription": "Create and stop discount codes (platform operators)"
   },
   "auditLogsPage": {
     "title": "Audit Logs",
@@ -789,6 +802,18 @@
       "paymentMethod": "Paid by {method}",
       "methodCard": "card",
       "methodPromptPay": "PromptPay transfer"
+    },
+    "pastDue": {
+      "title": "Payment for the {plan} plan is overdue",
+      "message": "Pay by {date} to keep the {plan} plan. After that the workspace moves to the Free plan; no data or members are removed.",
+      "inReview": "Your transfer slip is being checked. The plan keeps working in the meantime.",
+      "payNow": "Pay now"
+    },
+    "coupon": {
+      "label": "Coupon code",
+      "apply": "Apply",
+      "applied": "Coupon {code} applied.",
+      "activated": "The coupon covers the full price. Your plan is active."
     }
   },
   "common": {
@@ -1199,5 +1224,51 @@
     "cancel": "Cancel",
     "approved": "Payment approved; the plan is active.",
     "rejected": "Slip rejected; the customer can send a new one."
+  },
+  "billingNotices": {
+    "renewal": {
+      "title": "Your {plan} plan ends on {date}",
+      "message": "The invoice for the next month is ready. Pay with PromptPay to continue without a break."
+    },
+    "pastDue": {
+      "title": "Payment for your {plan} plan is overdue",
+      "message": "You can keep using it until {date}. After that the workspace moves to the Free plan."
+    },
+    "downgraded": {
+      "title": "Your workspace is now on the Free plan",
+      "message": "The {plan} plan was not paid in time. No data or members were removed; pay any time to switch back."
+    }
+  },
+  "adminCoupons": {
+    "title": "Coupons",
+    "description": "Discounts for PromptPay invoices. Each workspace can use a coupon once; a use counts when the payment is approved.",
+    "operatorsOnly": "Only platform operators can manage coupons.",
+    "loadError": "Could not load coupons.",
+    "empty": "No coupons yet.",
+    "createTitle": "New coupon",
+    "code": "Code",
+    "codeHint": "3 to 32 letters, digits or hyphens.",
+    "kind": "Discount type",
+    "kindPercent": "Percent",
+    "kindAmount": "Amount in baht",
+    "percentValue": "Percent off",
+    "amountValue": "Baht off",
+    "plan": "Plan",
+    "anyPlan": "Any paid plan",
+    "limit": "Total uses allowed",
+    "expires": "Last valid day",
+    "optional": "Leave empty for no limit.",
+    "create": "Create coupon",
+    "created": "Coupon created.",
+    "active": "Active",
+    "inactive": "Stopped",
+    "percentOff": "{percent}% off",
+    "amountOff": "{amount} off",
+    "usedOf": "Used {used} of {limit}",
+    "used": "Used {used} times",
+    "expiresOn": "Valid until {date}",
+    "noExpiry": "No end date",
+    "deactivate": "Stop",
+    "activate": "Resume"
   }
 }

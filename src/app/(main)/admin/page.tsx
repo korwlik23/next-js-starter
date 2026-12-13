@@ -92,6 +92,12 @@ export default function AdminPage() {
       desc: t('paymentsDescription'),
     },
     {
+      label: t('coupons'),
+      href: '/admin/coupons',
+      icon: 'sell',
+      desc: t('couponsDescription'),
+    },
+    {
       label: t('billing'),
       href: '/billing',
       icon: 'payments',

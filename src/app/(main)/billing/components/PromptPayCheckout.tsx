@@ -6,17 +6,22 @@ import toast from 'react-hot-toast'
 import { api } from '@/services/apiClient'
 import type { ManualCheckout } from '../types'
 import { useMoney } from '../use-money'
+import { CouponField } from './CouponField'
 
 const ACCEPTED = 'image/jpeg,image/png,application/pdf'
 const MAX_BYTES = 5 * 1024 * 1024
 
 /** PromptPay QR for an open invoice, and the transfer-slip upload that sends it for review. */
 export function PromptPayCheckout({
-  checkout,
+  invoice,
+  promptpay,
+  onApplyCoupon,
   onSubmitted,
   onClose,
 }: {
-  checkout: ManualCheckout
+  invoice: ManualCheckout['invoice']
+  promptpay: NonNullable<ManualCheckout['promptpay']>
+  onApplyCoupon: (code: string) => Promise<string | null>
   onSubmitted: () => void
   onClose: () => void
 }) {
@@ -26,7 +31,6 @@ export function PromptPayCheckout({
   const [file, setFile] = useState<File | null>(null)
   const [error, setError] = useState('')
   const [isUploading, setIsUploading] = useState(false)
-  const { invoice, promptpay } = checkout
 
   function choose(next: File | null) {
     setError('')
@@ -86,7 +90,14 @@ export function PromptPayCheckout({
         </div>
         <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
           <dt style={{ color: 'var(--color-text-faint)' }}>{t('amount')}</dt>
-          <dd className="font-bold">{money.satang(promptpay.amount)}</dd>
+          <dd className="font-bold">
+            {money.satang(promptpay.amount)}
+            {invoice.discount > 0 && (
+              <s className="ml-2 font-normal text-[var(--color-text-faint)]">
+                {money.satang(invoice.subtotal)}
+              </s>
+            )}
+          </dd>
           {promptpay.accountName && (
             <>
               <dt style={{ color: 'var(--color-text-faint)' }}>{t('accountName')}</dt>
@@ -98,6 +109,7 @@ export function PromptPayCheckout({
             {money.date(invoice.periodStart)} – {money.date(invoice.periodEnd)}
           </dd>
         </dl>
+        <CouponField appliedCode={invoice.couponCode} onApply={onApplyCoupon} />
         <div className="grid gap-2">
           <label htmlFor="promptpay-slip" className="text-xs font-bold">
             {t('slipLabel')}

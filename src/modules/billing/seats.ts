@@ -1,9 +1,6 @@
 import { BillingDomainError } from './domain-error'
 import { canInviteMoreUsers, PLAN_LIMITS, type PlanType } from './limits'
-
-type RawQueryClient = {
-  $queryRaw(query: TemplateStringsArray, ...values: unknown[]): PromiseLike<unknown>
-}
+import { lockTenant, type RawQueryClient } from './tenant-lock'
 
 function toPlanType(plan: string): PlanType {
   // An unrecognised plan gets the smallest allowance rather than no limit.
@@ -19,9 +16,7 @@ function toPlanType(plan: string): PlanType {
  * snapshot and miss the member the previous holder of the lock just added.
  */
 export async function assertSeatAvailable(tx: RawQueryClient, tenantId: string): Promise<void> {
-  const [tenant] = (await tx.$queryRaw`
-    SELECT \`plan\` FROM \`tenants\` WHERE \`id\` = ${tenantId} FOR UPDATE`) as { plan: string }[]
-  if (!tenant) throw new BillingDomainError('TENANT_NOT_FOUND', 404)
+  const tenant = await lockTenant(tx, tenantId)
 
   const [usage] = (await tx.$queryRaw`
     SELECT COUNT(*) AS members FROM \`users\`

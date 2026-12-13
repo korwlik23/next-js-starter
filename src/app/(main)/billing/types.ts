@@ -7,6 +7,8 @@ export interface SubscriptionInfo {
   current_period_end?: string
   cancel_at_period_end?: boolean
   stripe_customer_id?: string | null
+  provider?: string
+  grace_ends_at?: string | null
 }
 
 export type InvoiceStatus = 'open' | 'paid' | 'void'
@@ -38,7 +40,13 @@ export interface InvoiceDetail extends InvoiceSummary {
 
 export interface ManualCheckout {
   invoice: InvoiceSummary
-  promptpay: { payload: string; qrDataUrl: string; accountName: string | null; amount: number }
+  /** null when a coupon covered the whole price and the plan is already active. */
+  promptpay: {
+    payload: string
+    qrDataUrl: string
+    accountName: string | null
+    amount: number
+  } | null
 }
 
 export interface Paginated<T> {

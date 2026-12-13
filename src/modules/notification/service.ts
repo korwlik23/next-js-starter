@@ -2,11 +2,13 @@ import prisma from '@/lib/prisma'
 import { GenerateId } from '@/lib/ulid'
 
 export class NotificationService {
-  static async notifyTenantBillingManage(
+  /** Notifies everyone who may manage the tenant's billing. Pass a transaction to commit it with a write. */
+  static async notifyBillingManagers(
     tenantId: string,
-    input: { invoiceNumber: string; plan: string; status: 'approved' | 'rejected' }
+    content: { title: string; message: string; type: string },
+    db: Pick<typeof prisma, 'user' | 'notification'> = prisma
   ) {
-    const recipients = await prisma.user.findMany({
+    const recipients = await db.user.findMany({
       where: {
         tenantId,
         isActive: true,
@@ -23,20 +25,29 @@ export class NotificationService {
       },
       select: { id: true },
     })
-
     if (recipients.length === 0) return
-    const approved = input.status === 'approved'
-    await prisma.notification.createMany({
+
+    await db.notification.createMany({
       data: recipients.map(({ id }) => ({
         id: GenerateId(),
         userId: id,
-        title: approved ? 'Payment approved' : 'Payment needs a new slip',
-        message: approved
-          ? `Invoice ${input.invoiceNumber} for ${input.plan} was approved.`
-          : `Invoice ${input.invoiceNumber} for ${input.plan} was rejected. Upload a new slip.`,
-        type: approved ? 'success' : 'warning',
+        ...content,
         link: '/billing',
       })),
+    })
+  }
+
+  static async notifyTenantBillingManage(
+    tenantId: string,
+    input: { invoiceNumber: string; plan: string; status: 'approved' | 'rejected' }
+  ) {
+    const approved = input.status === 'approved'
+    await NotificationService.notifyBillingManagers(tenantId, {
+      title: approved ? 'Payment approved' : 'Payment needs a new slip',
+      message: approved
+        ? `Invoice ${input.invoiceNumber} for ${input.plan} was approved.`
+        : `Invoice ${input.invoiceNumber} for ${input.plan} was rejected. Upload a new slip.`,
+      type: approved ? 'success' : 'warning',
     })
   }
 

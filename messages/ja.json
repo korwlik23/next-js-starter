@@ -284,7 +284,18 @@
       "paymentSlipRateLimited": "アップロード回数が多すぎます。しばらくしてからもう一度お試しください。",
       "planUserLimitReached": "このワークスペースはプランのメンバー上限に達しています。プランをアップグレードするか、メンバーを削除してください。",
       "privateFileNotPublic": "非公開ファイルを開くには権限が必要です。",
-      "workspaceNotFound": "ワークスペースが見つかりません。"
+      "workspaceNotFound": "ワークスペースが見つかりません。",
+      "invoiceUnderReview": "振込明細を確認中です。結果が出るまでこのお支払いは変更できません。",
+      "couponInvalid": "このクーポンコードは無効です。",
+      "couponExpired": "このクーポンは有効期限が切れています。",
+      "couponExhausted": "このクーポンは利用上限に達しました。",
+      "couponNotApplicable": "このクーポンは選択したプランには使えません。",
+      "couponAlreadyUsed": "このクーポンはすでに利用済みです。",
+      "couponRateLimited": "クーポンの入力回数が多すぎます。1分後にもう一度お試しください。",
+      "couponCodeTaken": "このコードのクーポンはすでに存在します。",
+      "couponNotFound": "クーポンが見つかりません。",
+      "couponLimitBelowUsage": "上限をこれまでの利用回数より少なくすることはできません。",
+      "couponInputInvalid": "クーポンの内容を確認して、もう一度お試しください。"
     }
   },
   "translationsAdmin": {
@@ -514,7 +525,9 @@
     "supportStatus": "サポートステータス",
     "systemsOperational": "システムは正常に稼働しています",
     "payments": "支払いの確認",
-    "paymentsDescription": "PromptPay振込明細の承認・却下（運営者のみ）"
+    "paymentsDescription": "PromptPay振込明細の承認・却下（運営者のみ）",
+    "coupons": "クーポン",
+    "couponsDescription": "割引コードの作成と停止（プラットフォーム管理者）"
   },
   "auditLogsPage": {
     "title": "監査ログ",
@@ -789,6 +802,18 @@
       "paymentMethod": "支払方法: {method}",
       "methodCard": "カード",
       "methodPromptPay": "PromptPay振込"
+    },
+    "pastDue": {
+      "title": "{plan}プランのお支払い期限が過ぎています",
+      "message": "{plan}プランを継続するには{date}までにお支払いください。期限後はFreeプランに変わりますが、データやメンバーは削除されません。",
+      "inReview": "振込明細を確認しています。その間もプランは引き続きご利用いただけます。",
+      "payNow": "今すぐ支払う"
+    },
+    "coupon": {
+      "label": "クーポンコード",
+      "apply": "適用",
+      "applied": "クーポン{code}を適用しました。",
+      "activated": "クーポンで全額割引になりました。プランは有効です。"
     }
   },
   "common": {
@@ -1199,5 +1224,51 @@
     "cancel": "キャンセル",
     "approved": "承認しました。プランが有効になりました。",
     "rejected": "明細を却下しました。顧客は再送できます。"
+  },
+  "billingNotices": {
+    "renewal": {
+      "title": "{plan}プランは{date}に終了します",
+      "message": "翌月分の請求書を発行しました。PromptPayでお支払いいただくと継続してご利用いただけます。"
+    },
+    "pastDue": {
+      "title": "{plan}プランのお支払い期限が過ぎています",
+      "message": "{date}まで引き続きご利用いただけます。その後はFreeプランに変わります。"
+    },
+    "downgraded": {
+      "title": "ワークスペースはFreeプランに変わりました",
+      "message": "{plan}プランのお支払いが期限内に確認できませんでした。データやメンバーは削除されていません。お支払いいただければいつでも元に戻せます。"
+    }
+  },
+  "adminCoupons": {
+    "title": "クーポン",
+    "description": "PromptPay請求書の割引です。ワークスペースごとに1回利用でき、お支払いの承認時に利用回数へ加算されます。",
+    "operatorsOnly": "クーポンを管理できるのはプラットフォーム管理者のみです。",
+    "loadError": "クーポンを読み込めませんでした。",
+    "empty": "クーポンはまだありません。",
+    "createTitle": "新しいクーポン",
+    "code": "コード",
+    "codeHint": "英数字またはハイフンで3～32文字",
+    "kind": "割引の種類",
+    "kindPercent": "パーセント",
+    "kindAmount": "金額（バーツ）",
+    "percentValue": "割引率（%）",
+    "amountValue": "割引額（バーツ）",
+    "plan": "プラン",
+    "anyPlan": "すべての有料プラン",
+    "limit": "利用回数の上限",
+    "expires": "有効期限",
+    "optional": "制限しない場合は空欄",
+    "create": "クーポンを作成",
+    "created": "クーポンを作成しました。",
+    "active": "有効",
+    "inactive": "停止中",
+    "percentOff": "{percent}%割引",
+    "amountOff": "{amount}割引",
+    "usedOf": "{limit}回中{used}回利用",
+    "used": "{used}回利用",
+    "expiresOn": "{date}まで有効",
+    "noExpiry": "期限なし",
+    "deactivate": "停止",
+    "activate": "再開"
   }
 }

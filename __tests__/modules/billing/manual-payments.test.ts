@@ -11,6 +11,7 @@ jest.mock('@/lib/prisma', () => ({
   subscription: { findUnique: jest.fn() },
   invoice: { findFirst: jest.fn() },
 }))
+jest.mock('@/lib/audit', () => ({ CreateAuditLog: jest.fn() }))
 jest.mock('@/lib/ulid', () => ({ GenerateId: jest.fn() }))
 jest.mock('@/lib/storage', () => ({ PutStorageObject: jest.fn(), DeleteStorageObject: jest.fn() }))
 jest.mock('@/modules/billing/invoice-numbers', () => ({ nextInvoiceNumber: jest.fn() }))
@@ -20,8 +21,9 @@ jest.mock('@/modules/billing/promptpay', () => ({
 }))
 
 const tx = {
+  $queryRaw: jest.fn(),
   subscription: { findUnique: jest.fn() },
-  invoice: { findFirst: jest.fn(), upsert: jest.fn() },
+  invoice: { findFirst: jest.fn(), findMany: jest.fn(), upsert: jest.fn() },
   uploadedFile: { create: jest.fn() },
   manualPayment: { create: jest.fn(), updateMany: jest.fn() },
 }
@@ -59,6 +61,8 @@ describe('manual billing checkout', () => {
     process.env.PROMPTPAY_ID = '0812345678'
     process.env.PROMPTPAY_ACCOUNT_NAME = 'Starter Billing'
     ;(prisma.$transaction as jest.Mock).mockImplementation((callback) => callback(tx))
+    tx.$queryRaw.mockResolvedValue([{ plan: 'free' }])
+    tx.invoice.findMany.mockResolvedValue([])
     tx.subscription.findUnique.mockResolvedValue(null)
     tx.invoice.findFirst.mockResolvedValue(null)
     tx.invoice.upsert.mockResolvedValue(invoice)
@@ -172,6 +176,7 @@ describe('manual billing checkout', () => {
 describe('manual payment slip submission', () => {
   beforeEach(() => {
     jest.clearAllMocks()
+    tx.$queryRaw.mockResolvedValue([{ plan: 'free' }])
     ;(GenerateId as jest.Mock).mockReturnValue('file-new')
     ;(PutStorageObject as jest.Mock).mockResolvedValue({
       disk: 'local',

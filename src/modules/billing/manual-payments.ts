@@ -1,4 +1,5 @@
 import prisma from '@/lib/prisma'
+import { CreateAuditLog } from '@/lib/audit'
 import { GenerateId } from '@/lib/ulid'
 import { DeleteStorageObject, PutStorageObject } from '@/lib/storage'
 import { describeError } from '@/utils/describe-error'
@@ -12,94 +13,74 @@ import {
   validatePaymentSlip,
 } from './slips'
 import { BillingDomainError } from './domain-error'
-import { nextInvoiceNumber } from './invoice-numbers'
-import { isManagedByStripe } from './stripe-managed'
+import { loadManualSubscription, settleInvoice } from './activation'
+import { applyCoupon, refreshCoupon } from './coupons'
+import { ensureOpenInvoice, voidOtherPlanInvoices } from './manual-invoices'
+import { lockTenant } from './tenant-lock'
 
-function addOneMonthClamped(date: Date): Date {
-  const result = new Date(date)
-  const targetMonth = result.getUTCMonth() + 1
-  const originalDay = result.getUTCDate()
-  result.setUTCDate(1)
-  result.setUTCMonth(targetMonth)
-  const lastDay = new Date(
-    Date.UTC(result.getUTCFullYear(), result.getUTCMonth() + 1, 0)
-  ).getUTCDate()
-  result.setUTCDate(Math.min(originalDay, lastDay))
-  return result
-}
-
-export async function createManualCheckout(tenantId: string, plan: string) {
+/**
+ * Opens (or reuses) the tenant's invoice for a plan and returns its PromptPay QR. A coupon
+ * that covers the whole price activates the plan at once, with nothing left to transfer.
+ */
+export async function createManualCheckout(tenantId: string, plan: string, couponCode?: string) {
   if (plan === 'free') {
     throw new BillingDomainError('FREE_PLAN_NOT_BILLABLE', 400)
   }
   if (!isPaidPlan(plan)) {
     throw new BillingDomainError('INVALID_PLAN', 400)
   }
-  const amount = getMonthlyPriceSatang(plan)!
-
-  const promptPayId = process.env.PROMPTPAY_ID
-  if (!promptPayId) throw new BillingDomainError('MANUAL_PAYMENT_DISABLED', 503)
-
-  let payload: string
-  try {
-    payload = buildPromptPayPayload(promptPayId, amount)
-  } catch {
-    throw new BillingDomainError('MANUAL_PAYMENT_DISABLED', 503)
-  }
+  // Check the PromptPay setup before writing anything.
+  promptPayPayload(getMonthlyPriceSatang(plan)!)
 
   const invoice = await prisma.$transaction(async (tx) => {
-    const subscription = await tx.subscription.findUnique({
-      where: { tenantId },
-      select: { provider: true, status: true, currentPeriodEnd: true, stripeSubscriptionId: true },
-    })
-
-    if (isManagedByStripe(subscription)) {
-      throw new BillingDomainError('SUBSCRIPTION_MANAGED_BY_STRIPE', 409)
-    }
-
-    const openInvoice = await tx.invoice.findFirst({
-      where: { tenantId, provider: 'manual', plan, status: 'open' },
-    })
-    if (openInvoice) return openInvoice
-
+    await lockTenant(tx, tenantId)
     const now = new Date()
-    const paidPeriodEnd =
-      subscription?.status === 'active' && subscription.currentPeriodEnd
-        ? subscription.currentPeriodEnd
-        : null
-    const periodStart = paidPeriodEnd && paidPeriodEnd > now ? paidPeriodEnd : now
-    const periodEnd = addOneMonthClamped(periodStart)
-    const number = await nextInvoiceNumber(tx as never, now)
-
-    return tx.invoice.upsert({
-      where: { openManualKey: `${tenantId}:${plan}` },
-      create: {
-        id: GenerateId(),
-        tenantId,
-        number,
-        provider: 'manual',
-        status: 'open',
-        plan,
-        currency: 'THB',
-        subtotal: amount,
-        discount: 0,
-        total: amount,
-        periodStart,
-        periodEnd,
-        openManualKey: `${tenantId}:${plan}`,
-      },
-      update: {},
+    const subscription = await loadManualSubscription(tx as never, tenantId)
+    await voidOtherPlanInvoices(tx as never, tenantId, plan)
+    const { invoice: open } = await ensureOpenInvoice(tx as never, {
+      tenantId,
+      plan,
+      subscription,
+      now,
     })
+    const discounted = couponCode
+      ? await applyCoupon(tx as never, open, couponCode, now)
+      : await refreshCoupon(tx as never, open, now)
+    return discounted.total === 0
+      ? settleInvoice(tx as never, discounted, subscription, now)
+      : discounted
   })
 
+  if (invoice.total === 0) {
+    await CreateAuditLog({
+      action: 'BILLING_COUPON_ACTIVATED',
+      tenantId,
+      entity: 'Invoice',
+      entityId: invoice.id,
+      metadata: { plan, couponCode: invoice.couponCode },
+    })
+    return { invoice, promptpay: null }
+  }
+
+  const payload = promptPayPayload(invoice.total)
   return {
     invoice,
     promptpay: {
       payload,
       qrDataUrl: await toPromptPayQrDataUrl(payload),
       accountName: process.env.PROMPTPAY_ACCOUNT_NAME || null,
-      amount,
+      amount: invoice.total,
     },
+  }
+}
+
+function promptPayPayload(amount: number): string {
+  const promptPayId = process.env.PROMPTPAY_ID
+  if (!promptPayId) throw new BillingDomainError('MANUAL_PAYMENT_DISABLED', 503)
+  try {
+    return buildPromptPayPayload(promptPayId, amount)
+  } catch {
+    throw new BillingDomainError('MANUAL_PAYMENT_DISABLED', 503)
   }
 }
 
@@ -152,6 +133,7 @@ export async function submitPaymentSlip(input: {
   let previousStorageKey: string | null = null
   try {
     const payment = await prisma.$transaction(async (tx) => {
+      await lockTenant(tx, input.tenantId)
       const currentInvoice = await tx.invoice.findFirst({
         where: {
           id: input.invoiceId,
@@ -184,7 +166,7 @@ export async function submitPaymentSlip(input: {
       })
 
       const paymentData = {
-        amount: invoice.total,
+        amount: currentInvoice.total,
         slipFileId: fileId,
         status: 'pending',
         submittedById: input.userId,

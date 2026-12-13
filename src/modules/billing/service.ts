@@ -137,6 +137,8 @@ export class BillingService {
       current_period_start: subscription.currentPeriodStart,
       current_period_end: subscription.currentPeriodEnd,
       cancel_at_period_end: subscription.cancelAtPeriodEnd,
+      provider: subscription.provider,
+      grace_ends_at: subscription.graceEndsAt,
       stripe_customer_id: subscription.stripeCustomerId,
     }
   }
@@ -171,6 +173,7 @@ export class BillingService {
         currentPeriodEnd: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
       },
       update: {
+        graceEndsAt: null,
         stripeCustomerId: customer_id,
         stripeSubscriptionId: subscription_id,
         plan,

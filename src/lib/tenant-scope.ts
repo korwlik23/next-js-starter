@@ -9,6 +9,7 @@
 export const TENANT_SCOPED_MODELS = new Set([
   'ApiKey',
   'AuditLog',
+  'CouponRedemption',
   'EmailLog',
   'Invitation',
   'Invoice',

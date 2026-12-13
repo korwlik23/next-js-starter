@@ -59,6 +59,7 @@ model Tenant {
   subscriptions Subscription?
   invoices     Invoice[]
   manualPayments ManualPayment[]
+  couponRedemptions CouponRedemption[]
 
   @@index([isActive])
   @@index([plan])
@@ -531,6 +532,7 @@ model Invoice {
   updatedAt       DateTime       @updatedAt
   tenant          Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   manualPayment   ManualPayment?
+  couponRedemption CouponRedemption?
 
   @@index([tenantId, createdAt])
   @@map("invoices")
@@ -558,6 +560,39 @@ model ManualPayment {
 
   @@index([status, createdAt])
   @@map("manual_payments")
+}
+
+model Coupon {
+  id              String             @id
+  code            String             @unique @db.VarChar(32)
+  percentOff      Int?
+  amountOffSatang Int?
+  plan            String?
+  maxRedemptions  Int?
+  redemptionCount Int                @default(0)
+  expiresAt       DateTime?
+  active          Boolean            @default(true)
+  createdAt       DateTime           @default(now())
+  updatedAt       DateTime           @updatedAt
+  redemptions     CouponRedemption[]
+
+  @@index([createdAt])
+  @@map("coupons")
+}
+
+model CouponRedemption {
+  id        String   @id
+  couponId  String
+  tenantId  String
+  invoiceId String   @unique
+  createdAt DateTime @default(now())
+  coupon    Coupon   @relation(fields: [couponId], references: [id], onDelete: Restrict)
+  tenant    Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  invoice   Invoice  @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+
+  @@unique([couponId, tenantId])
+  @@index([tenantId])
+  @@map("coupon_redemptions")
 }
 
 model EmailLog {

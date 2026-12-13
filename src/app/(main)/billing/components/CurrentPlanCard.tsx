@@ -49,7 +49,9 @@ export function CurrentPlanCard({
             >
               {plan ? t('planLabel', { plan: displayPlan }) : t('billingUnavailable')}
             </h2>
-            <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-tighter bg-[var(--color-success)]/10 text-[var(--color-success)] border border-[var(--color-success)]/20">
+            <span
+              className={`inline-flex items-center px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-tighter border ${subscription?.status === 'past_due' ? 'bg-[var(--color-warning)]/10 text-[var(--color-warning)] border-[var(--color-warning)]/20' : 'bg-[var(--color-success)]/10 text-[var(--color-success)] border-[var(--color-success)]/20'}`}
+            >
               {subscription?.status?.toUpperCase() ?? tStatus('unavailable')}
             </span>
           </div>

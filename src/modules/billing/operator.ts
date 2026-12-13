@@ -1,11 +1,11 @@
 import prisma from '@/lib/prisma'
 import { CreateAuditLog } from '@/lib/audit'
-import { GenerateId } from '@/lib/ulid'
 import { NotificationService } from '@/modules/notification/service'
 import { logger } from '@/lib/logger'
 import { describeError } from '@/utils/describe-error'
 import { BillingDomainError } from './domain-error'
-import { isManagedByStripe } from './stripe-managed'
+import { loadManualSubscription, settleInvoice } from './activation'
+import { lockTenant } from './tenant-lock'
 
 type OperatorPrincipal = { userId: string; tenantId: string | null }
 type Pagination = { page?: number; limit?: number }
@@ -94,17 +94,17 @@ async function recordReviewOutcome(
 }
 
 export async function approvePayment(paymentId: string, operator: OperatorPrincipal) {
+  // Read outside the transaction: its first statement has to be the tenant lock.
+  const target = await prisma.manualPayment.findFirst({
+    where: { id: paymentId },
+    select: { tenantId: true },
+  })
+  if (!target) throw new BillingDomainError('PAYMENT_NOT_FOUND', 404)
+
   const result = await prisma.$transaction(async (tx) => {
+    await lockTenant(tx, target.tenantId)
     const payment = await loadPendingPayment(tx, paymentId, operator)
-    // The tenant may have subscribed through Stripe after opening this invoice.
-    // Overwriting that row would orphan a subscription Stripe keeps charging.
-    const current = await tx.subscription.findUnique({
-      where: { tenantId: payment.tenantId },
-      select: { provider: true, status: true, stripeSubscriptionId: true },
-    })
-    if (isManagedByStripe(current)) {
-      throw new BillingDomainError('SUBSCRIPTION_MANAGED_BY_STRIPE', 409)
-    }
+    const subscription = await loadManualSubscription(tx as never, payment.tenantId)
     const reviewedAt = new Date()
     const changed = await tx.manualPayment.updateMany({
       where: { id: paymentId, status: 'pending' },
@@ -117,37 +117,7 @@ export async function approvePayment(paymentId: string, operator: OperatorPrinci
     })
     if (changed.count !== 1) throw new BillingDomainError('PAYMENT_ALREADY_REVIEWED', 409)
 
-    await tx.invoice.update({
-      where: { id: payment.invoiceId },
-      data: { status: 'paid', paidAt: reviewedAt, openManualKey: null },
-    })
-    await tx.subscription.upsert({
-      where: { tenantId: payment.tenantId },
-      create: {
-        id: GenerateId(),
-        tenantId: payment.tenantId,
-        provider: 'manual',
-        plan: payment.invoice.plan,
-        status: 'active',
-        currentPeriodStart: payment.invoice.periodStart,
-        currentPeriodEnd: payment.invoice.periodEnd,
-        cancelAtPeriodEnd: false,
-      },
-      update: {
-        provider: 'manual',
-        stripeCustomerId: null,
-        stripeSubscriptionId: null,
-        plan: payment.invoice.plan,
-        status: 'active',
-        currentPeriodStart: payment.invoice.periodStart,
-        currentPeriodEnd: payment.invoice.periodEnd,
-        cancelAtPeriodEnd: false,
-      },
-    })
-    await tx.tenant.update({
-      where: { id: payment.tenantId },
-      data: { plan: payment.invoice.plan },
-    })
+    await settleInvoice(tx as never, payment.invoice, subscription, reviewedAt)
     return payment
   })
 

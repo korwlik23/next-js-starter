@@ -5,7 +5,7 @@ import { approvePayment, listPayments, rejectPayment } from '@/modules/billing/o
 
 jest.mock('@/lib/prisma', () => ({
   $transaction: jest.fn(),
-  manualPayment: { findMany: jest.fn(), count: jest.fn() },
+  manualPayment: { findMany: jest.fn(), count: jest.fn(), findFirst: jest.fn() },
 }))
 jest.mock('@/lib/ulid', () => ({ GenerateId: jest.fn(() => 'notification-1') }))
 jest.mock('@/lib/audit', () => ({ CreateAuditLog: jest.fn() }))
@@ -14,6 +14,7 @@ jest.mock('@/modules/notification/service', () => ({
 }))
 
 const tx = {
+  $queryRaw: jest.fn(),
   manualPayment: { findFirst: jest.fn(), updateMany: jest.fn() },
   invoice: { update: jest.fn() },
   subscription: { upsert: jest.fn(), findUnique: jest.fn() },
@@ -40,6 +41,9 @@ const pendingPayment = {
 describe('platform payment review', () => {
   beforeEach(() => {
     jest.clearAllMocks()
+    jest.useFakeTimers({ now: Date.parse('2026-12-09T00:00:00.000Z') })
+    tx.$queryRaw.mockResolvedValue([{ plan: 'free' }])
+    ;(prisma.manualPayment.findFirst as jest.Mock).mockResolvedValue({ tenantId: 'tenant-1' })
     ;(prisma.$transaction as jest.Mock).mockImplementation((callback) => callback(tx))
     tx.manualPayment.findFirst.mockResolvedValue(pendingPayment)
     tx.manualPayment.updateMany.mockResolvedValue({ count: 1 })
@@ -49,9 +53,14 @@ describe('platform payment review', () => {
     tx.tenant.update.mockResolvedValue({})
   })
 
+  afterEach(() => jest.useRealTimers())
+
   it('approves atomically, activates manual subscription for invoice dates, and notifies after commit', async () => {
     await approvePayment('payment-1', { userId: 'operator-1', tenantId: null })
 
+    expect(tx.$queryRaw.mock.invocationCallOrder[0]).toBeLessThan(
+      tx.manualPayment.findFirst.mock.invocationCallOrder[0]
+    )
     expect(tx.manualPayment.updateMany).toHaveBeenCalledWith({
       where: { id: 'payment-1', status: 'pending' },
       data: expect.objectContaining({ status: 'approved', reviewedById: 'operator-1' }),

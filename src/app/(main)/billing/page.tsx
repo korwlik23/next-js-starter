@@ -6,6 +6,7 @@ import toast from 'react-hot-toast'
 import { api } from '@/services/apiClient'
 import { CurrentPlanCard } from './components/CurrentPlanCard'
 import { InvoiceHistory } from './components/InvoiceHistory'
+import { PastDueBanner } from './components/PastDueBanner'
 import { PlanGrid } from './components/PlanGrid'
 import { PromptPayCheckout } from './components/PromptPayCheckout'
 import type { InvoiceSummary, ManualCheckout, Paginated, SubscriptionInfo } from './types'
@@ -75,6 +76,25 @@ export default function BillingPage() {
     [load, t]
   )
 
+  const applyCoupon = useCallback(
+    async (plan: string, coupon: string): Promise<string | null> => {
+      const result = await api.post<ManualCheckout>('/api/billing/manual/checkout', {
+        plan,
+        coupon,
+      })
+      if (result.error || !result.data) return result.error ?? t('actionError')
+      if (result.data.promptpay) {
+        setCheckout(result.data)
+      } else {
+        toast.success(t('coupon.activated'))
+        setCheckout(null)
+      }
+      await load()
+      return null
+    },
+    [load, t]
+  )
+
   const manageBilling = useCallback(async () => {
     setIsPortalLoading(true)
     try {
@@ -112,6 +132,15 @@ export default function BillingPage() {
         </div>
       )}
 
+      <PastDueBanner
+        subscription={subscription}
+        slipInReview={invoices.some(
+          (invoice) => invoice.status === 'open' && invoice.manualPayment?.status === 'pending'
+        )}
+        isPaying={busyAction !== null}
+        onPay={payWithPromptPay}
+      />
+
       <CurrentPlanCard
         subscription={subscription}
         isLoading={isLoading}
@@ -119,10 +148,12 @@ export default function BillingPage() {
         onManageBilling={manageBilling}
       />
 
-      {checkout && (
+      {checkout?.promptpay && (
         <PromptPayCheckout
           key={checkout.invoice.id}
-          checkout={checkout}
+          invoice={checkout.invoice}
+          promptpay={checkout.promptpay}
+          onApplyCoupon={(code) => applyCoupon(checkout.invoice.plan, code)}
           onClose={() => setCheckout(null)}
           onSubmitted={() => {
             setCheckout(null)

@@ -6,6 +6,16 @@ Format follows the spirit of Keep a Changelog, and versions follow Semantic Vers
 
 ## [Unreleased]
 
+### Added
+
+- Discount coupons for PromptPay invoices, managed by platform operators at `/admin/coupons`.
+- Daily dunning for PromptPay plans: renewal invoice 7 days ahead, 7 days of grace, then the Free plan. Stripe subscriptions are not affected.
+
+### Fixed
+
+- A paid PromptPay period is worked out when the payment is approved, so late approval no longer costs the customer days.
+- Opening a checkout for another plan voids the unpaid invoice of the previous choice.
+
 ### Planned
 
 - Auth UX hardening, including MFA QR code rendering and recovery code regeneration.

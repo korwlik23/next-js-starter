@@ -12,7 +12,7 @@ A production-ready Next.js Starter Template designed for scalability, SaaS appli
 - **Design System:** Tailwind CSS v4, Lucide Icons, Fully Reusable Components (`src/components/ui`)
 - **Developer Tools:** Built-in UI Explorer (`/dev/ui`)
 - **External Integrations:** Stripe Billing, Resend Email, OAuth (Google/Github)
-- **Thai billing:** PromptPay QR checkout with transfer-slip upload, operator review at `/admin/payments`, and printable invoices/receipts at `/billing/invoices/{id}`. Set `PROMPTPAY_ID` (phone or national/tax ID) and `PROMPTPAY_ACCOUNT_NAME`; mark operators with `users.isPlatformOperator`. Slips are stored privately under `storage/private/` (gitignored).
+- **Thai billing:** PromptPay QR checkout with transfer-slip upload, operator review at `/admin/payments`, and printable invoices/receipts at `/billing/invoices/{id}`. Set `PROMPTPAY_ID` (phone or national/tax ID) and `PROMPTPAY_ACCOUNT_NAME`; mark operators with `users.isPlatformOperator`. Slips are stored privately under `storage/private/` (gitignored). Operators manage discount coupons at `/admin/coupons`. A daily Inngest job (`billing-dunning`, 09:00 Bangkok) opens the renewal invoice 7 days before a PromptPay plan ends, gives 7 days of grace after it ends, then moves the workspace to Free without deleting data; it needs Inngest configured (`INNGEST_EVENT_KEY`, `INNGEST_SIGNING_KEY`) and does nothing while `PROMPTPAY_ID` is empty.
 - **Testing:** Unit Tests with Jest & E2E Tests with Playwright
 
 ## Project Planning
