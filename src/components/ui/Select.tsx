@@ -46,7 +46,7 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(
               'pr-8 cursor-pointer', // เว้นที่ให้ลูกศร
               error
                 ? 'border-red-500 text-red-500 focus:border-red-400'
-                : 'border-neutral-800 focus:border-white text-neutral-200 hover:border-neutral-600',
+                : 'border-[var(--color-border-strong)] focus:border-[var(--color-primary)] text-[var(--color-text)] hover:border-[var(--color-primary)]',
               disabled && 'opacity-50 cursor-not-allowed pointer-events-none'
             )}
             {...props}
