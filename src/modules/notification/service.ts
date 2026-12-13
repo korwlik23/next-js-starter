@@ -35,7 +35,7 @@ export class NotificationService {
           ? `Invoice ${input.invoiceNumber} for ${input.plan} was approved.`
           : `Invoice ${input.invoiceNumber} for ${input.plan} was rejected. Upload a new slip.`,
         type: approved ? 'success' : 'warning',
-        link: '/billing/invoices',
+        link: '/billing',
       })),
     })
   }

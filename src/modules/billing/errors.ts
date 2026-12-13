@@ -24,6 +24,7 @@ const BILLING_MESSAGE_KEYS: Record<string, string> = {
   INVALID_PAYMENT_STATUS: 'invalidPaymentStatus',
   PLATFORM_OPERATOR_CANNOT_REVIEW_OWN_TENANT: 'cannotReviewOwnTenant',
   PLAN_USER_LIMIT_REACHED: 'planUserLimitReached',
+  TENANT_NOT_FOUND: 'workspaceNotFound',
   PLATFORM_OPERATOR_REQUIRED: 'platformOperatorRequired',
 }
 

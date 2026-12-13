@@ -283,7 +283,8 @@
       "paymentSlipRequired": "A payment slip file is required.",
       "paymentSlipRateLimited": "Too many payment slip uploads. Try again shortly.",
       "planUserLimitReached": "This workspace has reached the member limit of its plan. Upgrade the plan or remove a member first.",
-      "privateFileNotPublic": "Private files require authorized access."
+      "privateFileNotPublic": "Private files require authorized access.",
+      "workspaceNotFound": "Workspace not found."
     }
   },
   "translationsAdmin": {
@@ -723,10 +724,8 @@
     "monthly": "/month",
     "features": {
       "freeUsers": "Up to 3 users",
-      "freeProjects": "Up to 1 project",
       "freeUpload": "10MB file uploads",
       "proUsers": "Up to 10 users",
-      "proProjects": "Up to 10 projects",
       "customDomain": "Custom Domain",
       "apiAccess": "API Access",
       "auditLog": "Audit Log",
@@ -734,7 +733,6 @@
       "webhook": "Webhook",
       "proUpload": "100MB file uploads",
       "enterpriseUsers": "Unlimited users",
-      "enterpriseProjects": "Unlimited projects",
       "allPro": "Everything in Pro",
       "sso": "SSO / SAML",
       "prioritySupport": "Priority Support",
@@ -767,7 +765,7 @@
       "submit": "Send slip for review",
       "uploading": "Uploading…",
       "later": "Pay later",
-      "submitted": "Slip sent. We will email you once it is checked."
+      "submitted": "Slip sent. You will get a notification here once it is checked."
     },
     "invoice": {
       "title": "Invoice",

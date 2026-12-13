@@ -31,7 +31,7 @@ export function PlanGrid({
         name: 'Free',
         slug: 'free' as const,
         price: money.satang(0),
-        features: [t('features.freeUsers'), t('features.freeProjects'), t('features.freeUpload')],
+        features: [t('features.freeUsers'), t('features.freeUpload')],
       },
       {
         name: 'Pro',
@@ -40,7 +40,6 @@ export function PlanGrid({
         isPopular: true,
         features: [
           t('features.proUsers'),
-          t('features.proProjects'),
           t('features.customDomain'),
           t('features.apiAccess'),
           t('features.auditLog'),
@@ -55,7 +54,6 @@ export function PlanGrid({
         price: money.satang(PAID_PLANS.enterprise.monthlyPriceSatang),
         features: [
           t('features.enterpriseUsers'),
-          t('features.enterpriseProjects'),
           t('features.allPro'),
           t('features.sso'),
           t('features.prioritySupport'),

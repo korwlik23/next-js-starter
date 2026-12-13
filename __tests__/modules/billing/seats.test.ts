@@ -77,9 +77,5 @@ describe('plan limits have one source', () => {
     const { features } = jest.requireActual(`../../../messages/${locale}.json`).billingPage
     expect(features.freeUsers).toMatch(new RegExp(`(^|\\D)${PLAN_LIMITS.free.maxUsers}(\\D|$)`))
     expect(features.proUsers).toMatch(new RegExp(`(^|\\D)${PLAN_LIMITS.pro.maxUsers}(\\D|$)`))
-    expect(features.freeProjects).toMatch(
-      new RegExp(`(^|\\D)${PLAN_LIMITS.free.maxProjects}(\\D|$)`)
-    )
-    expect(features.proProjects).toMatch(new RegExp(`(^|\\D)${PLAN_LIMITS.pro.maxProjects}(\\D|$)`))
   })
 })
